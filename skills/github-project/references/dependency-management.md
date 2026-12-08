@@ -280,15 +280,20 @@ while curl -sSf -H @"$HDR" -o "$OUT/page-$page.json" \
   page=$((page + 1))
 done
 jq -s '[.[].content[]] | unique_by(.name)' "$OUT"/page-*.json > "$OUT/repos.json"
-n=$(jq length "$OUT/repos.json"); t=$(jq .totalElements "$OUT/page-0.json")
+t=$(jq -e '.totalElements | numbers' "$OUT/page-0.json") ||
+  { echo "page 0 is no repository list: expired cookie?" >&2; exit 1; }
+n=$(jq length "$OUT/repos.json")
 [ "$n" = "$t" ] || { echo "got $n of $t repositories, stopping" >&2; exit 1; }
 
 jq -r --arg d "$RENAMED" \
   '.[] | select(.renovateStatus == "disabled" and ((.lastJobAt // "") | startswith($d))) | .name' \
   "$OUT/repos.json" |
   while read -r repo; do
-    if [ "$(gh api "repos/$ORG/$repo" --jq .archived </dev/null)" = false ]; then echo "$repo"; fi
+    a=$(gh api "repos/$ORG/$repo" --jq .archived </dev/null) ||
+      { echo "gh failed for $repo, not selected" >&2; continue; }
+    if [ "$a" = false ]; then echo "$repo"; fi
   done > "$OUT/rescan.txt"
+echo "selected $(wc -l < "$OUT/rescan.txt") repositories"
 
 while read -r repo; do
   code=$(curl -sS -o "$OUT/job-$repo.json" -w '%{http_code}' -X POST -H @"$HDR" \
@@ -299,7 +304,7 @@ while read -r repo; do
 done < "$OUT/rescan.txt"
 ```
 
-The jobs run one after another, so the last of 126 repositories took about 25 minutes. Read the repository list again afterwards: `renovateStatus` `activated` and a new `lastJobAt` on every selected repository are the confirmation. Then log out of the portal, which ends the session the cookie belonged to.
+The jobs run one after another, so the last of 126 repositories took about 25 minutes. Read the repository list again afterwards, in the portal or with the paging part of the second block. The EXIT trap deleted the cookie file, so create it again with the first block before that. Do not run the whole second block again, because it queues another job for every repository that is still disabled. `renovateStatus` `activated` and a new `lastJobAt` on every selected repository are the confirmation. Then log out of the portal, which ends the session the cookie belonged to.
 
 ### Manifests under `tests/` and `test/` are ignored, so their pins go stale
 
