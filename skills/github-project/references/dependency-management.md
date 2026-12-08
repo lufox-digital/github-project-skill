@@ -260,12 +260,15 @@ Keep the cookie out of any repository and off the command line, because a comman
 
 ```bash
 HDR=$(umask 077; mktemp)   # mode 600, outside any repository
-# Lines in $HDR: "cookie: mend_session=<value>", "x-app-id: 1", "origin: https://developer.mend.io"
+echo "$HDR"
+# Lines in that file: "cookie: mend_session=<value>", "x-app-id: 1", "origin: https://developer.mend.io"
 ```
 
-Then collect, select and queue:
+Then collect, select and queue. Run this block in one shell call; it deletes the cookie file on any exit:
 
 ```bash
+HDR=/tmp/tmp.XXXXXXXXXX   # the path the first block printed
+trap 'rm -f "$HDR"' EXIT
 ORG=new-org            # the new organisation name
 RENAMED=2026-12-04     # UTC date of the rename
 OUT=$(mktemp -d)
@@ -277,14 +280,14 @@ while curl -sSf -H @"$HDR" -o "$OUT/page-$page.json" \
   page=$((page + 1))
 done
 jq -s '[.[].content[]] | unique_by(.name)' "$OUT"/page-*.json > "$OUT/repos.json"
-# Stop here if the two numbers differ: a page failed or the paging changed
-jq length "$OUT/repos.json"; jq .totalElements "$OUT/page-0.json"
+n=$(jq length "$OUT/repos.json"); t=$(jq .totalElements "$OUT/page-0.json")
+[ "$n" = "$t" ] || { echo "got $n of $t repositories, stopping" >&2; exit 1; }
 
 jq -r --arg d "$RENAMED" \
   '.[] | select(.renovateStatus == "disabled" and ((.lastJobAt // "") | startswith($d))) | .name' \
   "$OUT/repos.json" |
   while read -r repo; do
-    [ "$(gh api "repos/$ORG/$repo" --jq .archived </dev/null)" = false ] && echo "$repo"
+    if [ "$(gh api "repos/$ORG/$repo" --jq .archived </dev/null)" = false ]; then echo "$repo"; fi
   done > "$OUT/rescan.txt"
 
 while read -r repo; do
@@ -294,7 +297,6 @@ while read -r repo; do
   echo "$repo $code"   # 200 queued, 409 already queued; anything else: read $OUT/job-$repo.json
   sleep 0.7
 done < "$OUT/rescan.txt"
-rm -f "$HDR"
 ```
 
 The jobs run one after another, so the last of 126 repositories took about 25 minutes. Read the repository list again afterwards: `renovateStatus` `activated` and a new `lastJobAt` on every selected repository are the confirmation. Then log out of the portal, which ends the session the cookie belonged to.
