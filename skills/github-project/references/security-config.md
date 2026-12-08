@@ -952,7 +952,7 @@ the draft flag through `env`. The whole step then reads:
         .value.result == "success" or
         (.key | IN("betterleaks", "zizmor")) and $event == "merge_group" and .value.result == "skipped" or
         .key == "dependency-review" and $event != "pull_request" and .value.result == "skipped" or
-        (.key == "pr-quality" and ($event != "pull_request" or $draft == "true") and .value.result == "skipped")
+        (.key == "pr-quality" and (($event | IN("pull_request", "pull_request_target") | not) or $draft == "true") and .value.result == "skipped")
       )' <<< "$RESULTS"
 ```
 
@@ -960,7 +960,11 @@ Keep the inner parentheses: jq binds `and` tighter than `or`, so without them
 any job that ends as `skipped` passes the gate on a draft, not only
 `pr-quality`. `IS_DRAFT` is `false` on non-PR events, and `$draft` is
 compared as the string `"true"`, so an empty value fails closed. A skipped
-`pr-quality` on a non-draft pull request still fails the gate. The caller must
+`pr-quality` on a non-draft pull request still fails the gate, also when the
+gate runs on `pull_request_target`, as the shipped `pr-quality.yml.template`
+does. On `push` and `merge_group` the skip is expected: the event carries no
+pull request, so the `draft == false` condition is false and the job never
+runs there. The caller must
 list `ready_for_review` in `on.pull_request.types`, or `pr-quality` does not
 run when the draft is released. Fixed in lufox-digital/typo3_http_guard#54.
 
