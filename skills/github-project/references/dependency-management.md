@@ -235,6 +235,40 @@ gh api "repos/ORG/REPO" --jq .fork
 
 `repository_selection: all` plus `fork: true` plus no dashboard is the signature.
 
+### After an organisation rename, Mend disables every repository it already knew
+
+Renaming a GitHub organisation stops all Renovate pull requests on the Mend-hosted app, although every config stays valid and the GitHub redirects still answer. Mend keeps scheduling jobs under the old `OLDORG/REPO` name. Renovate's GitHub platform code compares the `nameWithOwner` that GitHub returns with the configured repository name, finds a difference and aborts with `REPOSITORY_RENAMED`. The Mend job log of each repository shows it:
+
+```
+Repository has been renamed - skipping
+```
+
+Mend then sets the repository's Renovate status to `disabled` and schedules no further job. Nothing fixes this by itself: on the netresearch to lufox-digital rename of 2026-12-04, 126 non-archived repositories were still disabled four days later, each with its last job on the day of the rename.
+
+**Ticking the "run again" box in the Dependency Dashboard does not help.** The box is read only by a job, and a disabled repository gets no job. A tick on one repository produced no job within 9 minutes.
+
+**A manual scan does help.** In the Mend developer portal, open the repository and choose *Actions → Run Renovate scan*. The job runs under the new name, and the status returns to `activated`.
+
+For many repositories, call the portal's API instead of clicking. The API is undocumented. It is authenticated with the browser session of a portal user (the `mend_session` cookie) plus the headers `x-app-id: 1` and `origin: https://developer.mend.io`. Two calls are enough:
+
+- `GET https://developer.mend.io/api/orgs/github/ORG/repos?page=N` lists the repositories with `renovateStatus` and `lastJobAt`. A page holds about 50 entries, and `totalElements` gives the total: page until a page comes back empty.
+- `POST https://developer.mend.io/api/repos/github/ORG/REPO/renovate/job/add` with the body `{"selectedBranches":[]}` queues a job. It answers 200 when it queued one and 409 when a job is already queued.
+
+Select only the repositories the rename disabled: `renovateStatus` `disabled`, `lastJobAt` on the day of the rename, and not archived on GitHub (`gh api repos/ORG/REPO --jq .archived`). A repository disabled before the rename has a different cause; a rescan does not repair it. Keep the cookie in a file with mode 600 and pass it with `curl -H @file`, never on the command line:
+
+```bash
+ORG=new-org; HDR=cookie-header.txt   # lines: "cookie: mend_session=...", "x-app-id: 1", "origin: https://developer.mend.io"
+while read -r repo; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H @"$HDR" -H 'content-type: application/json' \
+    --data-raw '{"selectedBranches":[]}' \
+    "https://developer.mend.io/api/repos/github/$ORG/$repo/renovate/job/add")
+  echo "$repo $code"   # 200 queued, 409 already queued; anything else: read the response
+  sleep 0.7
+done < repos-to-rescan.txt
+```
+
+The jobs run one after another, so the last of 126 repositories took about 25 minutes. Read the repository list again afterwards: `renovateStatus` `activated` and a new `lastJobAt` on every selected repository are the confirmation. Then log out of the portal, which ends the session the cookie belonged to.
+
 ### Manifests under `tests/` and `test/` are ignored, so their pins go stale
 
 `config:recommended` extends `:ignoreModulesAndTests`, which sets `ignorePaths` to `**/node_modules/**`, `**/bower_components/**`, `**/vendor/**`, `**/examples/**`, `**/__tests__/**`, `**/test/**`, `**/tests/**`, `**/__fixtures__/**`, `**/.mise/locks/**` and `**/.config/mise/locks/**`. The `nuget` manager has its own `ignorePaths` in that preset, without `**/__tests__/**`, `**/test/**` and `**/tests/**`, so NuGet manifests there stay tracked. For every other manager, a `package.json` for a browser-test harness under `tests/` never gets an update, and nothing reports the gap. It surfaces months later as a CI failure that looks like an upstream problem.
