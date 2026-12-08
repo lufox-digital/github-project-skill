@@ -274,9 +274,11 @@ RENAMED=2026-12-04     # UTC date of the rename
 OUT=$(mktemp -d)
 
 page=0
-while curl -sSf -H @"$HDR" -o "$OUT/page-$page.json" \
-    "https://developer.mend.io/api/orgs/github/$ORG/repos?page=$page" &&
-  jq -e '.empty | not' "$OUT/page-$page.json" >/dev/null; do
+while :; do
+  curl -sSf -H @"$HDR" -o "$OUT/page-$page.json" \
+    "https://developer.mend.io/api/orgs/github/$ORG/repos?page=$page" ||
+    { echo "page $page failed, stopping" >&2; exit 1; }
+  jq -e '.empty | not' "$OUT/page-$page.json" >/dev/null || break
   page=$((page + 1))
 done
 jq -s '[.[].content[]] | unique_by(.name)' "$OUT"/page-*.json > "$OUT/repos.json"
@@ -290,9 +292,11 @@ jq -r --arg d "$RENAMED" \
   "$OUT/repos.json" |
   while read -r repo; do
     a=$(gh api "repos/$ORG/$repo" --jq .archived </dev/null) ||
-      { echo "gh failed for $repo, not selected" >&2; continue; }
+      { echo "$repo" >> "$OUT/gh-failed.txt"; continue; }
     if [ "$a" = false ]; then echo "$repo"; fi
   done > "$OUT/rescan.txt"
+[ ! -s "$OUT/gh-failed.txt" ] ||
+  { echo "gh failed for: $(tr '\n' ' ' < "$OUT/gh-failed.txt")stopping" >&2; exit 1; }
 echo "selected $(wc -l < "$OUT/rescan.txt") repositories"
 
 while read -r repo; do
@@ -304,7 +308,7 @@ while read -r repo; do
 done < "$OUT/rescan.txt"
 ```
 
-The jobs run one after another, so the last of 126 repositories took about 25 minutes. Read the repository list again afterwards, in the portal or with the paging part of the second block. The EXIT trap deleted the cookie file, so create it again with the first block before that. Do not run the whole second block again, because it queues another job for every repository that is still disabled. `renovateStatus` `activated` and a new `lastJobAt` on every selected repository are the confirmation. Then log out of the portal, which ends the session the cookie belonged to.
+The jobs run one after another, so the last of 126 repositories took about 25 minutes. Read the repository list again afterwards, in the portal or with the paging part of the second block. The EXIT trap deleted the cookie file, so create it again with the first block before that, and delete it with `rm -f "$HDR"` after the check. Do not run the whole second block again, because it queues another job for every repository that is still disabled. `renovateStatus` `activated` and a new `lastJobAt` on every selected repository are the confirmation. Then log out of the portal, which ends the session the cookie belonged to.
 
 ### Manifests under `tests/` and `test/` are ignored, so their pins go stale
 
