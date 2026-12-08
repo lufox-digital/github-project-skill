@@ -937,7 +937,8 @@ that run. The `ready_for_review` run passes later, but the failed
 `Security gate` check of the opened run stays on the head commit and keeps the
 pull request `UNSTABLE`. Observed on lufox-digital/typo3_http_guard#45.
 
-Allow the skip on a draft as well, and pass the draft flag through `env`:
+Add the draft case as one more clause beside the exceptions above, and pass
+the draft flag through `env`. The whole step then reads:
 
 ```yaml
 - name: Fail unless every job succeeded or skipped where allowed
@@ -949,6 +950,8 @@ Allow the skip on a draft as well, and pass the draft flag through `env`:
     jq -e --arg event "$EVENT_NAME" --arg draft "$IS_DRAFT" '
       length > 0 and all(to_entries[];
         .value.result == "success" or
+        (.key | IN("betterleaks", "zizmor")) and $event == "merge_group" and .value.result == "skipped" or
+        .key == "dependency-review" and $event != "pull_request" and .value.result == "skipped" or
         (.key == "pr-quality" and ($event != "pull_request" or $draft == "true") and .value.result == "skipped")
       )' <<< "$RESULTS"
 ```
