@@ -961,12 +961,13 @@ any job that ends as `skipped` passes the gate on a draft, not only
 `pr-quality`. `IS_DRAFT` is `false` on non-PR events, and `$draft` is
 compared as the string `"true"`, so an empty value fails closed. A skipped
 `pr-quality` on a non-draft pull request still fails the gate, also when the
-gate runs on `pull_request_target`, as the shipped `pr-quality.yml.template`
-does. On `push` and `merge_group` the skip is expected: the event carries no
+caller triggers on `pull_request_target`. On `push` and `merge_group` the skip is expected: the event carries no
 pull request, so the `draft == false` condition is false and the job never
 runs there. The caller must
-list `ready_for_review` in `on.pull_request.types`, or `pr-quality` does not
-run when the draft is released. Fixed in lufox-digital/typo3_http_guard#54.
+list `ready_for_review` in the activity types of the trigger it uses:
+`on.pull_request.types` for `pull_request`, or `on.pull_request_target.types`
+for `pull_request_target`. Otherwise `pr-quality` does not run when the draft
+is released. Fixed in lufox-digital/typo3_http_guard#54.
 
 ### Before changing a required-context list
 
