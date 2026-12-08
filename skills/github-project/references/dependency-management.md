@@ -249,22 +249,52 @@ Mend then sets the repository's Renovate status to `disabled` and schedules no f
 
 **A manual scan does help.** In the Mend developer portal, open the repository and choose *Actions → Run Renovate scan*. The job runs under the new name, and the status returns to `activated`.
 
-For many repositories, call the portal's API instead of clicking. The API is undocumented. It is authenticated with the browser session of a portal user (the `mend_session` cookie) plus the headers `x-app-id: 1` and `origin: https://developer.mend.io`. Two calls are enough:
+For many repositories, call the portal's API instead of clicking. The API is undocumented. It is authenticated with the browser session of a portal user (the `mend_session` cookie) plus the headers `x-app-id: 1` and `origin: https://developer.mend.io`. Two calls are enough, both with the **new** organisation name:
 
-- `GET https://developer.mend.io/api/orgs/github/ORG/repos?page=N` lists the repositories with `renovateStatus` and `lastJobAt`. A page holds about 50 entries, and `totalElements` gives the total: page until a page comes back empty.
+- `GET https://developer.mend.io/api/orgs/github/ORG/repos?page=N` lists the repositories. Pages start at `page=0`. Each entry carries `name` (the repository name without the organisation), `renovateStatus` and `lastJobAt` (UTC). The page metadata is unreliable: a page held 50 entries while `size` said 20. Page until a page reports `"empty": true`, then check that the number of unique names equals `totalElements`.
 - `POST https://developer.mend.io/api/repos/github/ORG/REPO/renovate/job/add` with the body `{"selectedBranches":[]}` queues a job. It answers 200 when it queued one and 409 when a job is already queued.
 
-Select only the repositories the rename disabled: `renovateStatus` `disabled`, `lastJobAt` on the day of the rename, and not archived on GitHub (`gh api repos/ORG/REPO --jq .archived`). A repository disabled before the rename has a different cause; a rescan does not repair it. Keep the cookie in a file with mode 600 and pass it with `curl -H @file`, never on the command line:
+Select only the repositories the rename disabled: `renovateStatus` `disabled`, `lastJobAt` on the UTC date of the rename, and not archived on GitHub. A repository disabled before the rename has a different cause; a rescan does not repair it.
+
+Keep the cookie out of any repository and off the command line, because a command line lands in the shell history. Create the header file first, then write its three lines with an editor or the Write tool:
 
 ```bash
-ORG=new-org; HDR=cookie-header.txt   # lines: "cookie: mend_session=...", "x-app-id: 1", "origin: https://developer.mend.io"
+HDR=$(umask 077; mktemp)   # mode 600, outside any repository
+# Lines in $HDR: "cookie: mend_session=<value>", "x-app-id: 1", "origin: https://developer.mend.io"
+```
+
+Then collect, select and queue:
+
+```bash
+ORG=new-org            # the new organisation name
+RENAMED=2026-12-04     # UTC date of the rename
+OUT=$(mktemp -d)
+
+page=0
+while curl -sSf -H @"$HDR" -o "$OUT/page-$page.json" \
+    "https://developer.mend.io/api/orgs/github/$ORG/repos?page=$page" &&
+  jq -e '.empty | not' "$OUT/page-$page.json" >/dev/null; do
+  page=$((page + 1))
+done
+jq -s '[.[].content[]] | unique_by(.name)' "$OUT"/page-*.json > "$OUT/repos.json"
+# Stop here if the two numbers differ: a page failed or the paging changed
+jq length "$OUT/repos.json"; jq .totalElements "$OUT/page-0.json"
+
+jq -r --arg d "$RENAMED" \
+  '.[] | select(.renovateStatus == "disabled" and ((.lastJobAt // "") | startswith($d))) | .name' \
+  "$OUT/repos.json" |
+  while read -r repo; do
+    [ "$(gh api "repos/$ORG/$repo" --jq .archived </dev/null)" = false ] && echo "$repo"
+  done > "$OUT/rescan.txt"
+
 while read -r repo; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H @"$HDR" -H 'content-type: application/json' \
-    --data-raw '{"selectedBranches":[]}' \
+  code=$(curl -sS -o "$OUT/job-$repo.json" -w '%{http_code}' -X POST -H @"$HDR" \
+    -H 'content-type: application/json' --data-raw '{"selectedBranches":[]}' \
     "https://developer.mend.io/api/repos/github/$ORG/$repo/renovate/job/add")
-  echo "$repo $code"   # 200 queued, 409 already queued; anything else: read the response
+  echo "$repo $code"   # 200 queued, 409 already queued; anything else: read $OUT/job-$repo.json
   sleep 0.7
-done < repos-to-rescan.txt
+done < "$OUT/rescan.txt"
+rm -f "$HDR"
 ```
 
 The jobs run one after another, so the last of 126 repositories took about 25 minutes. Read the repository list again afterwards: `renovateStatus` `activated` and a new `lastJobAt` on every selected repository are the confirmation. Then log out of the portal, which ends the session the cookie belonged to.
