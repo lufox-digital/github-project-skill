@@ -926,6 +926,41 @@ fails every queue run, so nothing can merge through the queue; without the
 netresearch/typo3_http_guard: the queue ejected #25 fifteen times until #26
 added the exception.
 
+### The shared `pr-quality` workflow skips itself on a draft pull request
+
+`pr-quality.yml` in `lufox-digital/.github` runs its jobs only under
+`if: github.event.pull_request.draft == false` (the size check and the
+auto-approval mean nothing on a draft). On the `opened` event of a pull request
+opened as a draft, the calling job `pr-quality` therefore ends as `skipped`.
+A gate that allows a skipped `pr-quality` only off `pull_request` events fails
+that run. The `ready_for_review` run passes later, but the failed
+`Security gate` check of the opened run stays on the head commit and keeps the
+pull request `UNSTABLE`. Observed on lufox-digital/typo3_http_guard#45.
+
+Allow the skip on a draft as well, and pass the draft flag through `env`:
+
+```yaml
+- name: Fail unless every job succeeded or skipped where allowed
+  env:
+    RESULTS: ${{ toJSON(needs) }}
+    EVENT_NAME: ${{ github.event_name }}
+    IS_DRAFT: ${{ github.event.pull_request.draft == true }}
+  run: |
+    jq -e --arg event "$EVENT_NAME" --arg draft "$IS_DRAFT" '
+      length > 0 and all(to_entries[];
+        .value.result == "success" or
+        (.key == "pr-quality" and ($event != "pull_request" or $draft == "true") and .value.result == "skipped")
+      )' <<< "$RESULTS"
+```
+
+Keep the inner parentheses: jq binds `and` tighter than `or`, so without them
+any job that ends as `skipped` passes the gate on a draft, not only
+`pr-quality`. `IS_DRAFT` is `false` on non-PR events, and `$draft` is
+compared as the string `"true"`, so an empty value fails closed. A skipped
+`pr-quality` on a non-draft pull request still fails the gate. The caller must
+list `ready_for_review` in `on.pull_request.types`, or `pr-quality` does not
+run when the draft is released. Fixed in lufox-digital/typo3_http_guard#54.
+
 ### Before changing a required-context list
 
 1. Back up the ruleset: `gh api repos/OWNER/REPO/rulesets/ID > backup.json`.
