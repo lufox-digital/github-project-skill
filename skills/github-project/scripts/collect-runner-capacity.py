@@ -419,7 +419,11 @@ def main():
     try:
         start = datetime.fromisoformat(args.since)
         end = datetime.fromisoformat(args.until)
-        if start.utcoffset() is None or end.utcoffset() is None or start > end:
+        if start.utcoffset() is None or end.utcoffset() is None:
+            raise ValueError
+        # Both bounds are aware here; astimezone(UTC) gives the type checker
+        # aware datetimes to order, and keeps microsecond precision.
+        if start.astimezone(UTC) > end.astimezone(UTC):
             raise ValueError
     except ValueError:
         parser.error("window must contain ordered ISO 8601 timestamps with timezones")
