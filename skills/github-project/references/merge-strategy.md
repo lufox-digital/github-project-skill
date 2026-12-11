@@ -219,17 +219,7 @@ These are the org parameters (ruleset `t3x-baseline` in netresearch/t3x-nr-vault
 
 When a PR is `BLOCKED`, **do not assert a cause** (and never reflexively say "blocked on review" / "waiting for a reviewer") until you have fetched the effective ruleset and named the exact gating rule. `mergeStateStatus` alone does not tell you why; a human-approval gate is almost never the reason. The PR page states the reason in plain text ("All comments must be resolved", "Required statuses must pass") — read it, and the same facts are queryable.
 
-The single most common cause is **unresolved review threads** (including from bots) — check that first:
-
-```bash
-# reviewThreads is ONLY available via GraphQL — it is NOT a valid `gh pr view --json` field
-gh api graphql -f query='query($owner:String!,$repo:String!,$pr:Int!){
-  repository(owner:$owner,name:$repo){pullRequest(number:$pr){
-    reviewThreads(first:50){nodes{id isResolved}}}}}' -f owner=O -f repo=R -F pr=N \
-  --jq '[.data.repository.pullRequest?.reviewThreads?.nodes[]?|select(.isResolved==false)]|length'
-```
-
-Passing `reviewThreads` to `gh pr view --json` errors "Unknown JSON field" — a merge-gate script that does this silently fails open and allows every merge. If the unresolved count is >0, address each comment, reply citing the fix commit, resolve. Only if it is 0 do you inspect the ruleset:
+First [list unresolved threads on every page](security-config.md#list-unresolved-review-threads), including bot feedback. Address each open thread, reply citing the fix commit, and resolve it. Once the listing succeeds with no open threads, inspect the ruleset:
 
 ```bash
 gh api repos/{owner}/{repo}/rules/branches/{BASE} --jq 'group_by(.type)[]|{type:.[0].type,n:length}'

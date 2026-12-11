@@ -36,8 +36,10 @@ allowed-tools: Bash(gh:*) Bash(git:*) Bash(grep:*) Read Write
 
 ```bash
 gh pr view PR --repo OWNER/REPO \
-  --json mergeStateStatus,reviewDecision,mergeable,reviewThreads
+  --json mergeStateStatus,reviewDecision,mergeable
 ```
+
+For unresolved conversations, [list the review threads and read their replies](references/security-config.md#list-unresolved-review-threads).
 
 ### Solo Maintainer: Stuck on REVIEW_REQUIRED
 
@@ -79,8 +81,9 @@ gh api repos/OWNER/REPO/rules/branches/main
 gh api repos/OWNER/REPO/branches/main/protection \
   --jq '{rcr: .required_conversation_resolution.enabled, admins: .enforce_admins.enabled}'
 gh api repos/OWNER/REPO/code-scanning/default-setup --jq '.state'
-gh pr view PR --repo OWNER/REPO --json reviewThreads --jq '.reviewThreads'
 ```
+
+Before merging, [check all pages for unresolved review threads](references/security-config.md#list-unresolved-review-threads).
 
 ### Merge Strategy Issues
 

@@ -114,7 +114,7 @@ gh api repos/OWNER/REPO/branches/main/protection/enforce_admins -X POST
 gh api repos/OWNER/REPO/branches/main/protection --jq 'if .enforce_admins.enabled then "OK: Admin enforcement enabled" else "INFO: Admins can bypass branch protection (acceptable on solo-maintainer repos)" end'
 ```
 
-> **Security note:** Even with `required_conversation_resolution: true`, admins can merge with unresolved review threads if `enforce_admins` is `false`. For repos where the bypass is the safety valve (single maintainer, no on-call), accept the trade-off and discipline-enforce the unresolved-threads check at the operator level (see [the bootstrap reference](repo-bootstrap.md) for the pre-merge GraphQL query operators should run before every `gh pr merge`). For repos with multiple maintainers, both settings should be enabled together.
+> **Security note:** Even with `required_conversation_resolution: true`, admins can merge with unresolved review threads if `enforce_admins` is `false`. For repos where the bypass is the safety valve (single maintainer, no on-call), accept the trade-off and discipline-enforce the unresolved-threads check at the operator level ([list unresolved review threads](#list-unresolved-review-threads) before every `gh pr merge`). For repos with multiple maintainers, both settings should be enabled together.
 
 ## Branch Protection: Required Reviews
 
@@ -516,15 +516,47 @@ gh api repos/OWNER/REPO/branches/main/protection --jq '{
 } | if .conversation_resolution and .enforce_admins then "OK: Review threads enforced for all users"
   elif .conversation_resolution then "PARTIAL: Conversation resolution enabled but admins can bypass (enable enforce_admins)"
   else "FAIL: Conversation resolution NOT required - ENABLE IT" end'
+```
 
-# List unresolved threads
-gh api graphql -f query='query($owner:String!,$repo:String!,$pr:Int!){
-  repository(owner:$owner,name:$repo){pullRequest(number:$pr){
-    reviewThreads(first:50){nodes{id isResolved comments(first:1){nodes{body}}}}
-  }}
-}' -f owner=OWNER -f repo=REPO -F pr=NUMBER --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | {id, body: .comments.nodes[0].body}'
+### List unresolved review threads
 
-# Resolve a thread
+Replace `OWNER`, `REPO` and `NUMBER` with the pull request's owner, repository name and number. Each row identifies an open thread and its first comment. An outdated thread can have only an original line number. File-level comments can have neither.
+
+```bash
+gh api graphql --paginate -f owner=OWNER -f repo=REPO -F pr=NUMBER \
+  -f query='query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
+    repository(owner: $owner, name: $repo) { pullRequest(number: $pr) {
+      reviewThreads(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id isResolved path line originalLine comments(first: 1) { totalCount nodes { url body } } }
+      }
+    } }
+  }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) |
+    {id, path, line: (.line // .originalLine), url: .comments.nodes[0].url,
+     body: .comments.nodes[0].body, comments: .comments.totalCount}'
+```
+
+Empty output means all threads are resolved only when the command succeeds.
+
+### Read a thread's full discussion
+
+When `comments` exceeds one, read the replies before deciding what remains to fix. Use the thread's `id` for `THREAD_NODE_ID`. This query returns each comment's full body and link in discussion order.
+
+```bash
+gh api graphql --paginate -f id=THREAD_NODE_ID \
+  -f query='query($id: ID!, $endCursor: String) {
+    node(id: $id) { ... on PullRequestReviewThread {
+      comments(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { url body }
+      }
+    } }
+  }' --jq '.data.node.comments.nodes[] | {url, body}'
+```
+
+### Resolve an addressed thread
+
+```bash
 gh api graphql -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' -f id=THREAD_NODE_ID
 ```
 

@@ -623,25 +623,12 @@ llm_reviews:
       When a PR's review feedback is being addressed, before declaring it
       "ready to merge" or "all comments addressed":
 
-      1. Query unresolved review threads via GraphQL (first:100 is the
-         GraphQL maximum; for PRs at the cap, paginate with
-         pageInfo.hasNextPage / endCursor + after:):
-         gh api graphql -f query='query($owner:String!,$repo:String!,$pr:Int!){
-           repository(owner:$owner,name:$repo){pullRequest(number:$pr){
-             reviewThreads(first:100){
-               pageInfo{hasNextPage endCursor}
-               nodes{id isResolved comments(first:1){nodes{body path line}}}
-             }
-           }}
-         }' -f owner=OWNER -f repo=REPO -F pr=NUMBER \
-            --jq '.data.repository.pullRequest.reviewThreads.nodes
-                  | map(select(.isResolved == false))'
-
-      2. The count of unresolved threads must be exactly zero. If
-         pageInfo.hasNextPage is true, paginate before concluding.
-      3. If non-zero, list each thread with the first comment's body
-         (truncated to ~100 chars) plus path/line so the user can see
-         exactly what's outstanding.
+      1. Run the paginated GraphQL listing in
+         references/security-config.md#list-unresolved-review-threads.
+      2. Confirm it succeeded with no open threads before reporting zero.
+      3. For each open thread, report its ID, path, current or original line
+         when available, and comment URL. If it has replies, read the full
+         paginated discussion before summarizing what remains outstanding.
 
       Common failure mode: addressing only the threads visible at the top
       of the PR discussion, missing inline-code threads or threads from

@@ -374,26 +374,7 @@ To enforce PR comment resolution:
 
 The `gh` CLI does not support resolving review threads directly. Use GraphQL API.
 
-**Step 1: Get unresolved review threads**
-```bash
-gh api graphql -f query='{
-  repository(owner: "OWNER", name: "REPO") {
-    pullRequest(number: NUMBER) {
-      reviewThreads(first: 50) {
-        nodes {
-          id
-          isResolved
-          path
-          line
-          comments(first: 1) {
-            nodes { body }
-          }
-        }
-      }
-    }
-  }
-}'
-```
+**Step 1: Get unresolved review threads.** [List all open threads and read their replies](skills/github-project/references/security-config.md#list-unresolved-review-threads). Use the thread ID from that listing after addressing the feedback.
 
 **Step 2: Resolve each thread by ID**
 ```bash
@@ -404,18 +385,7 @@ gh api graphql -f query='mutation {
 }'
 ```
 
-**Step 3: Verify all threads resolved**
-```bash
-gh api graphql -f query='{
-  repository(owner: "OWNER", name: "REPO") {
-    pullRequest(number: NUMBER) {
-      reviewThreads(first: 50) {
-        nodes { id isResolved }
-      }
-    }
-  }
-}' | jq '.data.repository.pullRequest.reviewThreads.nodes | map(select(.isResolved == false))'
-```
+**Step 3: Verify all threads resolved.** Repeat the paginated listing. Confirm it succeeds with no open threads.
 
 **PR Completion Checklist**:
 - [ ] Code changes pushed and CI passing
