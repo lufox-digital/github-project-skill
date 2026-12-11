@@ -126,27 +126,9 @@ Three legitimate outcomes:
 
 Always reply to the review-comment thread, not as a top-level PR comment. The reply preserves context and lets future readers follow the disagreement.
 
-```bash
-# Find thread IDs
-gh api graphql -f query='query {
-  repository(owner: "OWNER", name: "REPO") {
-    pullRequest(number: NUMBER) {
-      reviewThreads(first: 50) {
-        nodes {
-          id
-          isResolved
-          comments(first: 1) {
-            nodes { databaseId author { login } body }
-          }
-        }
-      }
-    }
-  }
-}' --jq '.data.repository.pullRequest.reviewThreads.nodes[] |
-  {id, isResolved,
-   author: .comments.nodes[0]?.author?.login,
-   snippet: (.comments.nodes[0]?.body // "")[0:100]}'
+[List open threads and read their replies](security-config.md#list-unresolved-review-threads) to find the thread ID.
 
+```bash
 # Reply to a thread
 gh api graphql \
   -f query='mutation($body: String!, $tid: ID!) {

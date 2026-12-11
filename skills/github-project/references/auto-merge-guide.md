@@ -184,28 +184,27 @@ Gate the approval step on `github.event.review.user.login == 'copilot-pull-reque
 prs=(
   "owner/repo1#123"
   "owner/repo2#456"
-  ...
 )
 for pr in "${prs[@]}"; do
   R="${pr%#*}"; N="${pr#*#}"
   OWNER="${R%/*}"; NAME="${R#*/}"
-  u=$(gh api graphql -f query="{
-    repository(owner: \"$OWNER\", name: \"$NAME\") {
-      pullRequest(number: $N) {
-        reviewThreads(first: 100) { nodes { isResolved } }
-      }
-    }
-  }" | jq '[.data.repository.pullRequest.reviewThreads.nodes[]
-            | select(.isResolved == false)] | length')
-  [ "$u" -gt 0 ] && echo "UNRESOLVED: $pr ($u)"
+  # Each page emits one line per open thread. Surface a failed read.
+  ids=$(gh api graphql --paginate -f owner="$OWNER" -f repo="$NAME" -F pr="$N" \
+    -f query='query($owner: String!, $repo: String!, $pr: Int!, $endCursor: String) {
+      repository(owner: $owner, name: $repo) { pullRequest(number: $pr) {
+        reviewThreads(first: 100, after: $endCursor) {
+          pageInfo { hasNextPage endCursor }
+          nodes { id isResolved }
+        }
+      } }
+    }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved == false) | .id') || exit 1
+  if [[ -n "$ids" ]]; then printf 'UNRESOLVED: %s\n%s\n' "$pr" "$ids"; fi
 done
 ```
 
-`reviewThreads(first: 100)` covers GitHub's per-page maximum. Paginate with `pageInfo { hasNextPage endCursor }` + `after:` for PRs that might exceed 100 threads (long-running PRs on hot files).
-
 For each unresolved thread:
 
-1. Read the initial comment body via `reviewThreads(first: 100) { nodes { id isResolved comments(first: 1) { nodes { author { login } body } } } }`. Bump `comments(first:)` or paginate if you need follow-up replies on the same thread rather than just the initiating comment.
+1. [Read the full discussion](security-config.md#read-a-threads-full-discussion) before deciding whether a follow-up is needed.
 2. If valid → open a follow-up PR that addresses it, referencing the PR + thread by URL in the commit message.
 3. Reply on the thread using the GraphQL mutations in [`gh-cli-reference.md`](./gh-cli-reference.md): `addPullRequestReviewThreadReply` + `resolveReviewThread`.
 4. If not valid (false positive, design-intent) → reply with the reasoning (cite evidence — tested behavior, design docs, etc.) then resolve.
