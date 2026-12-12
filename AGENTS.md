@@ -5,6 +5,10 @@
 
 <!-- Index file — detail lives in docs/ and skills/. Keep under 100 lines. -->
 
+**ADRs:** yes — [docs/adr/](docs/adr/)
+
+[ADR-001: Paginated GraphQL and jq for review-thread evidence](docs/adr/ADR-001-review-thread-output.md)
+
 ## Repo Structure
 
 - `skills/github-project/` — Skill definition (SKILL.md), checkpoints, evals
