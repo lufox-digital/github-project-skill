@@ -37,7 +37,7 @@ Failed reads retain the endpoint, read times and redacted error class. Subproces
 arguments, stderr and credentials are not copied into the report.
 
 ```bash
-uv run skills/github-project/scripts/collect-runner-capacity.py \
+PY=$(env -u VIRTUAL_ENV -u CONDA_PREFIX uv python find --system --directory "${CLAUDE_SKILL_DIR}" ">=3.11") && env -u VIRTUAL_ENV -u CONDA_PREFIX uv run --python "$PY" "${CLAUDE_SKILL_DIR}/scripts/collect-runner-capacity.py" \
   --org OWNER --since 2026-10-28T00:00:00Z --until 2026-10-29T00:00:00Z \
   > capacity.json
 # Or --repo OWNER/REPO (repeatable); optional --head OWNER/REPO=40_HEX_SHA
