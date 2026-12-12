@@ -3,7 +3,7 @@
 
 # ADR-001: Keep paginated GraphQL and jq for review-thread evidence
 
-**Status:** Proposed
+**Status:** Accepted
 
 **Date:** 2026-12-02
 
