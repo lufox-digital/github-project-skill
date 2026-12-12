@@ -13,7 +13,7 @@ This document states what a user can expect from this repository in terms of sec
 | Templates | `skills/github-project/assets/*.template` | Copied by the user or the agent into the user's repository; they run there as that repository's workflows and configuration. |
 | Scripts | `skills/github-project/scripts/init-branch-protection.sh`, `skills/github-project/scripts/verify-github-project.sh` | On the user's machine, with the user's `gh` authentication. |
 | Checkpoints | `skills/github-project/checkpoints.yaml` | Only when an assessment tool runs its `command` and `script` patterns in a user's project. |
-| Repository checks | `Build/Scripts/check-plugin-version.sh`, `Build/hooks/pre-push`, `tests/*.sh` | In this repository's CI and on contributors' machines. |
+| Repository checks | `.pre-commit-config.yaml`, `tests/*.sh` | On contributors' machines (`.envrc` installs the pre-commit hooks) and in this repository's CI. |
 
 The repository ships no server component and no container image. It stores nothing and handles no user accounts or credentials of its own; the scripts use whatever token `gh` is authenticated with.
 
@@ -30,7 +30,7 @@ The repository ships no server component and no container image. It stores nothi
 - **Skill user and agent.** The agent reads `SKILL.md` and the references and runs `gh`/`git` commands with the user's GitHub authentication. What it runs is decided by the agent and the user, not by this repository. `allowed-tools` in `SKILL.md` only pre-approves `gh`, `git`, `grep`, `Read` and `Write`; it does not take any tool away from the agent.
 - **GitHub API.** Both scripts talk to GitHub only through `gh api`. Responses are treated as data: `init-branch-protection.sh` parses them with `jq` and builds request bodies with `jq --argjson` and `jq -R`, not by string concatenation.
 - **Assessed repository.** `verify-github-project.sh` reads files in the directory it is given and, when the checkout's `origin` points at github.com, reads that repository's settings through the API. `checkpoints.yaml` patterns run in the assessed project's working directory with the privileges of whoever starts the assessment tool.
-- **Contributors.** Changes reach `main` through pull requests, checked by the workflows in `.github/workflows/`. `.envrc` (used by direnv) sets `core.hooksPath` to `Build/hooks`, so a contributor who allows it runs the repository's `pre-push` hook.
+- **Contributors.** Changes reach `main` through pull requests, checked by the workflows in `.github/workflows/`. `.envrc` (used by direnv) installs the hooks of `.pre-commit-config.yaml`, so a contributor who allows it runs them on each commit.
 - **CI.** Workflows run on GitHub-hosted runners with `permissions: {}` at the top level and grant each job only the scopes its called reusable workflow needs (`.github/workflows/*.yml`). The two `pull_request_target` workflows (`auto-merge-deps.yml`, `labeler.yml`) only call reusables that merge or label and do not check out pull request code; `auto-merge-deps.yml` passes two named secrets instead of `secrets: inherit`.
 
 ## Threats and countermeasures
@@ -48,12 +48,12 @@ The repository ships no server component and no container image. It stores nothi
 | Merges bypass review or leave review threads unresolved | The branch protection template requires one approval and conversation resolution and forbids force pushes and deletions; checkpoints GH-30 and GH-31 read the protection back | `assets/branch-protection.json.template`, `checkpoints.yaml` |
 | A reusable workflow or action is changed underneath its callers, or receives more secrets than it needs | The references explain SHA pinning of third-party actions and composite-action refs, transitive action risks, and passing named secrets instead of `secrets: inherit`; checkpoint GH-34 flags unpinned composite-action refs | `references/reusable-workflow-security.md`, `references/reusable-workflow-pitfalls.md`, `checkpoints.yaml` (GH-34) |
 | A checkpoint modifies the assessed project | Every checkpoint is a file-existence, content or regex check, a `gh api` GET, or a shell/Python body that only reads files and exits with a status; none writes a file or sends a write request | `checkpoints.yaml` |
-| A release is tagged with a version that disagrees with `plugin.json` | The pre-push hook runs `check-plugin-version.sh`, which fails when a semver tag at `HEAD` differs from `.claude-plugin/plugin.json` | `Build/hooks/pre-push`, `Build/Scripts/check-plugin-version.sh`; `tests/check-plugin-version.sh` |
+| A release is tagged with a version that disagrees with `plugin.json` | The release workflow stops before it builds or publishes anything when the tag differs from the version in `.claude-plugin/plugin.json` | `.github/workflows/release.yml` (the skill-repo-skill reusable it calls) |
 | A released archive is tampered with | The release workflow publishes a Cosign-signed `SHA256SUMS.txt` and build-provenance attestations for the archives | `.github/workflows/release.yml` (calls the skill-repo-skill release reusable) |
 | A secret is committed | Betterleaks scans every push to `main` and every pull request to `main` | `.github/workflows/security.yml` |
 | A vulnerable or malicious dependency is added | Dependency review checks the dependencies a pull request adds or changes against known vulnerabilities; Composer Audit checks the Composer dependencies against known advisories; Renovate proposes updates, including pre-commit hook revisions | `.github/workflows/security.yml`, `renovate.json` |
 | Insecure code or workflow patterns | Opengrep scans the code for insecure patterns; zizmor analyses the workflows; ShellCheck runs on every `*.sh` file in Skill Validation | `.github/workflows/security.yml`, `.github/workflows/lint.yml` |
-| A failing step continues with partial state | `init-branch-protection.sh` and `check-plugin-version.sh` run with `set -euo pipefail`; `verify-github-project.sh` runs with `set -e` and counts results without commands that can fail | the scripts named |
+| A failing step continues with partial state | `init-branch-protection.sh` runs with `set -euo pipefail`; `verify-github-project.sh` runs with `set -e` and counts results without commands that can fail | the scripts named |
 
 Which of these checks must pass before a pull request can merge is set in the branch protection of `main`, not in this repository.
 

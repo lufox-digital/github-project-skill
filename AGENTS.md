@@ -18,7 +18,6 @@
 - `tests/` — Behavioural tests for the scripts (run by `.github/workflows/tests.yml`)
 - `.github/workflows/` — CI (lint, tests, security, release, auto-merge-deps)
 - `.claude-plugin/` — Plugin manifest for Claude Code marketplace
-- `Build/` — Build scripts and git hooks
 - `docs/` — Architecture and execution plans
 
 ## Scope
@@ -49,13 +48,9 @@ This skill covers **GitHub platform configuration only**:
 # Verify a target repo's GitHub project setup
 ./skills/github-project/scripts/verify-github-project.sh /path/to/repo
 
-# Check plugin version consistency
-./Build/Scripts/check-plugin-version.sh
-
 # Run the behavioural tests (offline; see README "Tests")
 bash tests/verify-github-project.sh
 bash tests/init-branch-protection.sh
-bash tests/check-plugin-version.sh
 bash tests/checkpoint-gh-37.sh
 ```
 
