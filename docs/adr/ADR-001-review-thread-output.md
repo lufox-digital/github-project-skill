@@ -7,6 +7,9 @@
 
 **Date:** 2026-12-02
 
+**Touches:** `skills/github-project/references/security-config.md`,
+`skills/github-project/references/auto-merge-guide.md`
+
 ## Context
 
 Fourteen observed invocations projected open thread ID, path, line and the
