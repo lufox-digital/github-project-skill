@@ -848,6 +848,39 @@ gh pr list --repo OWNER/REPO --state merged --limit 20 --json number,mergedBy \
   --jq '.[] | "\(.number) \(.mergedBy.login)"'
 ```
 
+**A permission the installation lacks: check what the app requests.** A token
+mint (`actions/create-github-app-token`) asking for a permission the
+installation does not hold fails with `The permissions requested are not
+granted to this installation`. An installation can accept only what the app
+itself requests, at the level it requests, so compare both lists, and in each
+the level (`read` or `write`) the token needs. The second call answers only to
+an organization owner's token; for anyone else it fails, which says nothing
+about the installation:
+
+```bash
+gh api /apps/APP_SLUG --jq '{owner: .owner.login, permissions, updated_at}'
+gh api --paginate orgs/ORG/installations \
+  --jq '.installations[] | select(.app_slug=="APP_SLUG") | {id, permissions, updated_at}'
+```
+
+- **The app requests the permission at the needed level, the installation
+  lacks it:** a request is pending. An owner of `ORG` accepts it on the
+  installation page,
+  `https://github.com/organizations/ORG/settings/installations/INSTALLATION_ID`
+  (the `id` above).
+- **The app lacks the permission, or requests a lower level:** the app's owner
+  (`owner` above) first raises it on the app's settings page, in the section
+  that holds it (Repository or Organization permissions), and saves. For an
+  app owned by an organization that page is
+  `https://github.com/organizations/APP_OWNER/settings/apps/APP_SLUG/permissions`.
+  Only then does the installation page show a request to accept. Asking only
+  for the acceptance leads nowhere: that page has nothing to accept
+  (lufox-digital, December 2026: `workflows` for a template-sync bot).
+
+Run both calls again afterwards: both lists show the permission at the needed
+level, and the installation's `updated_at` moves to the time of the
+acceptance.
+
 **Bypass is per ruleset, not per rule.** The rulesets on a branch combine as a
 union, but each carries its own `bypass_actors`. To let an actor past the review
 requirement while the status checks still apply to it, put the two rules in
