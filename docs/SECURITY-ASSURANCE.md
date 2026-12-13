@@ -13,7 +13,7 @@ This document states what a user can expect from this repository in terms of sec
 | Templates | `skills/github-project/assets/*.template` | Copied by the user or the agent into the user's repository; they run there as that repository's workflows and configuration. |
 | Scripts | `skills/github-project/scripts/init-branch-protection.sh`, `skills/github-project/scripts/verify-github-project.sh` | On the user's machine, with the user's `gh` authentication. |
 | Checkpoints | `skills/github-project/checkpoints.yaml` | Only when an assessment tool runs its `command` and `script` patterns in a user's project. |
-| Repository checks | `.pre-commit-config.yaml`, `tests/*.sh` | On contributors' machines (`.envrc` installs the pre-commit hooks) and in this repository's CI. |
+| Repository checks | `.pre-commit-config.yaml`, `tests/*.sh` | On contributors' machines (`.envrc` installs the pre-commit hooks); in this repository's CI, `tests/*.sh` and CI's own copies of the linters. |
 
 The repository ships no server component and no container image. It stores nothing and handles no user accounts or credentials of its own; the scripts use whatever token `gh` is authenticated with.
 
