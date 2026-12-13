@@ -848,6 +848,32 @@ gh pr list --repo OWNER/REPO --state merged --limit 20 --json number,mergedBy \
   --jq '.[] | "\(.number) \(.mergedBy.login)"'
 ```
 
+**A permission the installation lacks is first a change to the app.** A token
+mint (`actions/create-github-app-token`) asking for a permission the
+installation does not hold fails with `The permissions requested are not
+granted to this installation`. An installation can accept only what the app
+itself requests, so compare both before asking an owner to accept anything.
+The second call answers only to an organization owner's token; for anyone
+else it fails, which says nothing about the installation:
+
+```bash
+gh api /apps/APP_SLUG --jq '{permissions, updated_at}'
+gh api orgs/ORG/installations \
+  --jq '.installations[] | select(.app_slug=="APP_SLUG") | {id, permissions, updated_at}'
+```
+
+When the app's list lacks the permission, an organization owner first adds it
+on the app's settings page,
+`https://github.com/organizations/ORG/settings/apps/APP_SLUG/permissions`,
+in the section that holds it (Repository or Organization permissions), and
+saves. Only then does the installation page,
+`https://github.com/organizations/ORG/settings/installations/INSTALLATION_ID`
+(the `id` above), show a request to accept. Asking only for the acceptance
+leads nowhere: that page has nothing to accept (lufox-digital, December 2026:
+`workflows` for a template-sync bot). Run both calls again afterwards: the
+permission appears in both lists, and the installation's `updated_at` moves
+to the time of the acceptance.
+
 **Bypass is per ruleset, not per rule.** The rulesets on a branch combine as a
 union, but each carries its own `bypass_actors`. To let an actor past the review
 requirement while the status checks still apply to it, put the two rules in
