@@ -759,5 +759,23 @@
         "Renovate cannot maintain hash-pinned files; keep bumping requirements/tests.txt by hand."
       ]
     }
+  },
+  {
+    "name": "renovate_php_constraint_rule",
+    "prompt": "Renovate keeps replacing the php range in composer.json with a single version, and our org auto-merge workflow merges it. How should the shared Renovate preset handle the php entry?",
+    "assertions": [
+      {
+        "type": "content",
+        "pattern": "enabled\"?:\\s*false"
+      },
+      {
+        "type": "content",
+        "pattern": "deps-no-automerge"
+      },
+      {
+        "type": "content",
+        "pattern": "dependencyDashboardApproval"
+      }
+    ]
   }
 ]

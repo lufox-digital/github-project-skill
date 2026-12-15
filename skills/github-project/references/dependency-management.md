@@ -518,6 +518,24 @@ State the exclusion where Renovate reads policy, in the same commit as the cap, 
 }
 ```
 
+### The `php` entry of `composer.json` is a support range, not a dependency
+
+Renovate's composer manager reads `require.php` as a dependency on the tags of `containerbase/php-prebuild` and treats a new PHP release as an ordinary update. It cannot write a multi-range back: lufox-digital/config-fields-m2#23 replaced `~8.3.0||~8.4.0||~8.5.0` with the exact `8.6.0`, and the org auto-merge workflow merged it, so the package required PHP 8.6.0 and nothing else. Which PHP a library supports is decided with the CI matrix, so switch the entry off in the shared preset:
+
+```json
+{
+  "matchManagers": ["composer"],
+  "matchDepNames": ["php"],
+  "enabled": false,
+  "automerge": false,
+  "addLabels": ["deps-no-automerge"]
+}
+```
+
+- **`dependencyDashboardApproval` is no gate here.** It opens no PR until someone ticks the entry, but the ticked PR carries no label, and an auto-merge workflow that merges every unlabelled Renovate PR merges the bare version unreviewed. `automerge: false` stops only Renovate's own automerge. The two extra keys keep the guard when a repository switches the entry back on with its own rule.
+- **Security fixes still arrive.** Renovate applies `vulnerabilityAlerts` with `force` (`lib/workers/repository/process/vulnerabilities.ts`), so a preset that sets `vulnerabilityAlerts.enabled: true` overrides `enabled: false` for the fixing update.
+- **A runtime the artefact ships is a different case.** A Docker base image, a Go binary or a Python/Node environment brings its own runtime, so those keep updating; only a library's promise to the environment it runs in is held. The org's decision and its reasons are in the README of lufox-digital/renovate-config.
+- **Holding minors of anything hides its patches** unless `separateMinorPatch: true` is set in a rule without `matchUpdateTypes`: by default Renovate offers only the highest non-major, so `php:8.5.1-cli` gets the held `8.6.0` and never `8.5.2`. Mind the versioning, too: for Node.js the release line is the major, and its fixes ship only on the newest minor.
 ### A dependency pass covers the runtime requirements and the bot's open branches
 
 Raising the toolchain (PHPStan, Rector, PHPUnit) and the language floor is half a dependency update; the runtime `require` block decides whether anyone can install the package. In three libraries such a pass left `phpdocumentor/reflection-docblock` at `^5.3.0` while `typo3/cms-extbase ^14.3` requires `^6.0.3`, so no TYPO3 14 project could install them, and falling back to the previous major did not help because it carried the same constraint. Before declaring the pass done:
@@ -608,6 +626,8 @@ A shared-preset exemption alone gives false confidence: it is silently overridde
 ### GitHub Actions Auto-merge (Dependabot Only)
 
 For Renovate PRs, let Renovate handle auto-merge via `platformAutomerge`. Only use workflows for Dependabot:
+
+> The org reusable `lufox-digital/.github/.github/workflows/auto-merge-deps.yml` does not follow this template: it approves and merges Renovate PRs too, every one without the `deps-no-automerge` or `deps-major` label. In a repository that calls it, Renovate's `automerge: false` holds nothing; only the label keeps a PR for a human (lufox-digital/config-fields-m2#23 was merged this way).
 
 ```yaml
 # .github/workflows/auto-merge-deps.yml
