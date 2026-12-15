@@ -776,6 +776,12 @@
         "type": "content",
         "pattern": "dependencyDashboardApproval"
       }
-    ]
+    ],
+    "samples": {
+      "passing": "Switch the php entry off in the preset and keep the guard for repositories that re-enable it:\n\n{\"matchManagers\": [\"composer\"], \"matchDepNames\": [\"php\"], \"enabled\": false, \"automerge\": false, \"addLabels\": [\"deps-no-automerge\"]}\n\ndependencyDashboardApproval is no gate: a ticked PR carries no label, and the auto-merge workflow merges every unlabelled Renovate PR.",
+      "failing": [
+        "Set dependencyDashboardApproval: true and automerge: false for the php dependency, so each update waits on the dependency dashboard until someone ticks it."
+      ]
+    }
   }
 ]
