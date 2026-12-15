@@ -43,15 +43,15 @@ Two things the gate must not skip:
 - **Honour declared exemptions by reading the key, not the file.** `intentional-drift:` lives in `.github/template.yaml`, and those manifests also mention managed files in prose — a comment reading *"byte-identical, drift-enforced checks.yml"* matches a grep for `checks.yml` and means the opposite. Use `yq '.["intentional-drift"]'` and test for the path.
 - **Distrust an implausible classification rate.** If a dry run reports that most of the fleet has deliberately opted out of one shared file, the query is broken, not the fleet. Read one matched item in full before believing the aggregate.
 
-### Rolling out one shared file: two pilot repositories first
+### Rolling out one released file: two pilot repositories first
 
-The manifest shows what the sweep will write, not whether the file itself is right. Reviewers and CI in the first consumers are often the first to check it there, so let them finish before the file goes to the rest:
+This covers a file released from its own source repository. Template-managed files follow the [template sweep](#template-drift-resolution-pattern), because their drift check compares with the template. The manifest does not show whether the file itself is right, so the first two rows of the approved manifest are pilots of different types (say, a TYPO3 extension and a skill repository):
 
-1. Open the PR in two pilot repositories of different types (for example a TYPO3 extension and a skill repository), and wait until CI and the reviews have finished in both. A review bot that skipped the PR because it is a draft has not reviewed it.
-2. Check each finding against the source file. When one is confirmed there, stop the rollout: fix the source, release it once, update the pilots to that release and wait for their CI and reviews again.
-3. Continue with the other repositories only when the pilots have no confirmed finding open.
+1. Open both pilot PRs and get a submitted review of each current head, by a bot or, when none comes, the author's own documented review. A finished check, a quota or error notice and an auto-approval are not reviews.
+2. Check each finding against the source file; a CI failure that the file causes in one repository type counts as confirmed. On a confirmed finding, stop: fix the source, release it once, show the manifest with the new version for approval again, and restart at step 1.
+3. Continue with the other rows when CI is green in both pilots and no confirmed finding is open.
 
-**Measured:** `verify-harness.sh` from agent-harness v1.11.0 went to 40 GitHub repositories. 37 of the 40 PRs were opened after a defect found in the first reviews had been filed as [lufox-digital/agent-harness-skill#132](https://github.com/lufox-digital/agent-harness-skill/issues/132), and all 40 repositories got a second PR with v1.11.2, which contains the fix.
+**Measured:** agent-harness v1.11.0 sent `verify-harness.sh` to 40 GitHub repositories. 37 of the 40 PRs were opened after a defect from the first reviews had been filed ([agent-harness-skill#132](https://github.com/lufox-digital/agent-harness-skill/issues/132)); all 40 repositories got a second PR with the fix in v1.11.2.
 
 ### Dry-run manifest format
 
