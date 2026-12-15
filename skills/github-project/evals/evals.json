@@ -774,7 +774,11 @@
       },
       {
         "type": "content",
-        "pattern": "dependencyDashboardApproval"
+        "pattern": "dependencyDashboardApproval[^.]{0,80}(no gate|not a gate|no label)"
+      },
+      {
+        "type": "content",
+        "pattern": "matchDepNames.{0,20}php"
       }
     ],
     "samples": {

@@ -21,6 +21,7 @@ allowed-tools: Bash(gh:*) Bash(git:*) Bash(grep:*) Read Write
 - Adding a workflow job — pitfall #6
 - PR won't merge / threads
 - Auto-merge fails (Dependabot/Renovate)
+- Renovate/Dependabot config (presets, packageRules) — `references/dependency-management.md`
 - Solo auto-approve
 - Branch protection, rulesets
 - GHA failures
