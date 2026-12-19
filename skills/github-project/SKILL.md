@@ -48,7 +48,7 @@ First preserve the documented review contract (`references/review-policy-contrac
 
 ### Auto-merge Setup
 
-Requires `allow_auto_merge`, `pull_request_target`, bot detection, `gh pr merge --auto` (`references/auto-merge-guide.md`).
+Requires `allow_auto_merge`, `pull_request_target` (in a public repo also an Actions event policy, since 2026-12-02), bot detection, `gh pr merge --auto` (`references/auto-merge-guide.md`).
 
 ### Auto-merge Not Working
 
