@@ -69,9 +69,31 @@ EOF
 | Renovate PR `CLEAN` for weeks, never merges | Signed commits + rebase-only: GitHub drops the armed auto-merge without an error | `gh api --paginate repos/O/R/issues/N/timeline --jq '.[].event' \| grep -c auto_merge_disabled`; fix as in the row above |
 | Bot PR approved after a human push | Job checks only `user.login` | Require `user.login` AND `github.actor` (see dependency-management.md) |
 | Third-party gitleaks scan fails on bot PRs | Legacy `gitleaks-action@v2` needs a license secret Dependabot cannot read | Call `netresearch/.github/.github/workflows/betterleaks.yml@main` (betterleaks, no license); tune `.gitleaks.toml` for false positives |
-| Old PRs not auto-merging | Opened before workflow existed | Comment `@dependabot rebase` / `@renovate rebase` to trigger `synchronize` |
+| Old PRs not auto-merging | Opened before workflow existed | Comment `@dependabot rebase` / `@renovate rebase` to trigger `synchronize`. On a branch that is already up to date, Dependabot answers that there is nothing to rebase and pushes nothing: use `@dependabot recreate` |
+| Every auto-merge/rebuild run ends in `startup_failure`, public repo, since 2026-12-02 | GitHub blocks `pull_request_target` by default; the run page banner says to configure an Actions policy | Create a repository Actions event policy for the workflow files — see [`pull_request_target` needs an Actions event policy](#pull_request_target-needs-an-actions-event-policy) |
+| `@dependabot` command gets no reply and no reaction | Dependabot dropped the command (cause unknown) | Dependabot acknowledges a command within about a minute. With no reply, reaction or new head after a few minutes, post the command again |
 | Can't merge workflow file PRs | `GITHUB_TOKEN` lacks `workflows` scope | Merge manually; use workflow check in `auto-merge-direct.yml` template |
 | Auto-approve skipped, PR stuck `REVIEW_REQUIRED` or blank `reviewDecision` | Auto-approve raced with Copilot reviewer | Re-run the auto-approve workflow after Copilot finishes; long-term fix is adding `pull_request_review` trigger — see [Auto-Approve Race Condition with Copilot Reviewer](#auto-approve-race-condition-with-copilot-reviewer) |
+
+## `pull_request_target` needs an Actions event policy
+
+Since 2026-12-02 GitHub blocks the `pull_request_target` event by default in affected public repositories ([changelog](https://github.blog/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/)). Every auto-merge, auto-approve or asset-rebuild workflow on that trigger then ends in `startup_failure` with zero jobs, and the run page shows the banner "To allow the event trigger, configure an Actions policy." Such a run is invisible in `gh pr checks` (see `gh-cli-reference.md`).
+
+A repository administrator can allow the event with a repository-level policy; no organization policy is needed (measured 2026-12-19: the first run after creating the policy started and succeeded). In the UI: **Settings > Actions > Policies**. Through the API, scoped to the workflow files that need the event:
+
+```bash
+cat > policy.json <<'EOF'
+{"name":"Allow pull_request_target for Dependabot workflows","enforcement":"active",
+ "conditions":{"workflow_path":{"include":[".github/workflows/auto-merge.yml"],"exclude":[]}},
+ "rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}
+EOF
+gh api -X POST repos/O/R/actions/policies --input policy.json
+gh api repos/O/R/actions/policies   # read back: enforcement active, workflow_path as set
+```
+
+Renaming a listed workflow file drops it out of the policy, so record the policy next to the workflow (a header comment) and update both together. `DELETE repos/O/R/actions/policies/<id>` removes it.
+
+A startup-failed run cannot be re-run: `gh run rerun` answers `This workflow run cannot be retried`. A new event has to start a new run — for a Dependabot PR `@dependabot recreate` (a `rebase` on an up-to-date branch does nothing), for other PRs a new push.
 
 ## Auto-Approve Race Condition with Copilot Reviewer
 
