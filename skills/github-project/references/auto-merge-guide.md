@@ -69,7 +69,7 @@ EOF
 | Renovate PR `CLEAN` for weeks, never merges | Signed commits + rebase-only: GitHub drops the armed auto-merge without an error | `gh api --paginate repos/O/R/issues/N/timeline --jq '.[].event' \| grep -c auto_merge_disabled`; fix as in the row above |
 | Bot PR approved after a human push | Job checks only `user.login` | Require `user.login` AND `github.actor` (see dependency-management.md) |
 | Third-party gitleaks scan fails on bot PRs | Legacy `gitleaks-action@v2` needs a license secret Dependabot cannot read | Call `netresearch/.github/.github/workflows/betterleaks.yml@main` (betterleaks, no license); tune `.gitleaks.toml` for false positives |
-| Old PRs not auto-merging | Opened before workflow existed | Comment `@dependabot rebase` / `@renovate rebase` to trigger `synchronize`. On a branch that is already up to date, Dependabot answers that there is nothing to rebase and pushes nothing: use `@dependabot recreate` |
+| Old PRs not auto-merging | Opened before workflow existed | Comment `@dependabot rebase` / `@renovate rebase` to trigger `synchronize`. On a branch that is already up to date, Dependabot answers that there is nothing to rebase and pushes nothing: use `@dependabot recreate`, which overwrites edits made to the PR |
 | Every auto-merge/rebuild run ends in `startup_failure`, public repo, since 2026-12-02 | GitHub blocks `pull_request_target` by default; the run page banner says to configure an Actions policy | Create a repository Actions event policy for the workflow files — see [`pull_request_target` needs an Actions event policy](#pull_request_target-needs-an-actions-event-policy) |
 | `@dependabot` command gets no reply and no reaction | Dependabot did not act on it (cause unknown) | With no reply, reaction or new head after a few minutes, post the command again (observed 2026-12-19: the repeated `recreate` ran) |
 | Can't merge workflow file PRs | `GITHUB_TOKEN` lacks `workflows` scope | Merge manually; use workflow check in `auto-merge-direct.yml` template |
@@ -79,7 +79,7 @@ EOF
 
 Since 2026-12-02 GitHub blocks the `pull_request_target` event by default in affected public repositories ([changelog](https://github.blog/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/)). Every auto-merge, auto-approve or asset-rebuild workflow on that trigger then ends in `startup_failure` with zero jobs, and the run page shows the banner "To allow the event trigger, configure an Actions policy." Such a run is invisible in `gh pr checks` (see `gh-cli-reference.md`).
 
-A repository administrator can allow the event with a repository-level policy. On the repository measured on 2026-12-19 that was enough: the first run after creating the policy started and succeeded. Whether an organization or enterprise policy can still block the event was not measured. In the UI: **Settings > Actions > Policies**. Through the API, list every workflow file that uses the event (`rg -l pull_request_target .github/workflows`) in `include`:
+A repository administrator can allow the event with a repository-level policy. On the repository measured on 2026-12-19 that was enough: the first run after creating the policy started and succeeded. Whether an organization or enterprise policy can still block the event was not measured. In the UI: **Settings > Actions > Policies**. Through the API, list every workflow file that uses the event (`rg -l pull_request_target .github/workflows`) in `include`. Whether `allowed_events` also blocks the other triggers of a listed workflow was not measured: when a listed workflow has further triggers (for example `pull_request_review` against the Copilot race), add them to `allowed_events` or give that workflow its own policy:
 
 ```bash
 gh api -X POST repos/O/R/actions/policies --input - <<'EOF'
@@ -93,7 +93,7 @@ gh api repos/O/R/actions/policies
 
 Renaming a listed workflow file drops it out of the policy, so record the policy next to the workflow (a header comment) and update both together. `gh api -X DELETE repos/O/R/actions/policies/<id>` removes it (not measured).
 
-A startup-failed run cannot be re-run: `gh run rerun` answers `This workflow run cannot be retried`. A new event has to start a new run — for a Dependabot PR `@dependabot recreate` (a `rebase` on an up-to-date branch does nothing), for other PRs a new push.
+A startup-failed run cannot be re-run: `gh run rerun` answers `This workflow run cannot be retried`. A new event has to start a new run — for a Dependabot PR `@dependabot recreate` (a `rebase` on an up-to-date branch does nothing), for other PRs a new push. `recreate` rebuilds the PR from scratch and overwrites commits pushed to its branch by others (a rebuild commit, a hand fix); re-apply them afterwards or let the rebuild workflow push again.
 
 ## Auto-Approve Race Condition with Copilot Reviewer
 

@@ -972,7 +972,7 @@ Do not skip the scan for bot PRs: a dependency update can carry a secret like an
 **Cause:** The workflow triggers on `opened`, `synchronize`, and `reopened`. Pre-existing PRs already had their `opened` event.
 
 **Solution:** Either:
-1. Comment `@dependabot rebase` or `@renovate rebase` to trigger a `synchronize` event (on a branch that is already up to date, Dependabot pushes nothing: use `@dependabot recreate`)
+1. Comment `@dependabot rebase` or `@renovate rebase` to trigger a `synchronize` event (on a branch that is already up to date, Dependabot pushes nothing: use `@dependabot recreate`, which overwrites edits made to the PR)
 2. Close and reopen the PR to trigger `reopened`
 3. Manually merge the pre-existing PRs
 
