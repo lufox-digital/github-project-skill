@@ -37,7 +37,8 @@
 #       the queue replaces the author-side update strict would force.
 #       "Analyze (<language>)" checks of CodeQL default setup are left out:
 #       default setup never analyses pull requests from forks and never runs
-#       in a merge queue. An unreadable default-setup state exits 3.
+#       in a merge queue. The run that posted the check decides; an unreadable
+#       run exits 3.
 #
 #   bash init-branch-protection.sh <owner>/<repo> --solo
 #       Same as the first form, but with required_approving_review_count 0,
@@ -534,24 +535,35 @@ if [[ "$MODE" == "--from-current-checks" ]]; then
     # CodeQL default setup posts "Analyze (<language>)" under the GitHub Actions
     # app, but never analyses a pull request from a fork and never runs on a
     # merge_group ref. As a required context it would block both, so it is left
-    # out. A workflow job reports "codeql / Analyze (...)" and stays required.
+    # out. A job of a repository workflow can carry the same name, so the
+    # workflow of the run decides: default setup runs from dynamic/github-code-scanning/.
     KEPT=()
     DEFAULT_SETUP_CHECKS=()
     for n in ${CHECK_NAMES[@]+"${CHECK_NAMES[@]}"}; do
-        if [[ "$n" =~ ^Analyze\ \(.+\)$ ]]; then DEFAULT_SETUP_CHECKS+=("$n"); else KEPT+=("$n"); fi
+        if [[ "$n" =~ ^Analyze\ \(.+\)$ ]]; then
+            RUN_IDS="$(gh api --paginate "repos/$OWNER/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+                --jq '.check_runs[] | select(.conclusion == "success") | [.name, (.details_url // "")] | @tsv' 2>/dev/null \
+                | awk -F '\t' -v n="$n" '$1 == n && match($2, "/actions/runs/[0-9]+") { print substr($2, RSTART + 14, RLENGTH - 14) }')"
+            RUN_PATHS=""
+            while IFS= read -r run_id; do
+                if [[ -z "$run_id" ]] || ! run_path="$(gh api "repos/$OWNER/$REPO/actions/runs/$run_id" --jq '.path' 2>/dev/null)" \
+                    || [[ -z "$run_path" || "$run_path" == "null" ]]; then
+                    err "cannot read which workflow posted the check '$n' — not writing over an unknown state"
+                    exit 3
+                fi
+                RUN_PATHS+="$run_path"$'\n'
+            done <<<"$RUN_IDS"
+            if ! grep -qv '^dynamic/github-code-scanning/' <<<"${RUN_PATHS%$'\n'}"; then
+                DEFAULT_SETUP_CHECKS+=("$n")
+                continue
+            fi
+        fi
+        KEPT+=("$n")
     done
     if [[ ${#DEFAULT_SETUP_CHECKS[@]} -gt 0 ]]; then
-        if ! DS_STATE="$(gh api "repos/$OWNER/$REPO/code-scanning/default-setup" --jq '.state' 2>/dev/null)" \
-            || [[ -z "$DS_STATE" || "$DS_STATE" == "null" ]]; then
-            err "an Analyze (...) check ran, but the CodeQL default setup state is unreadable"
-            err "(GET repos/$OWNER/$REPO/code-scanning/default-setup) — not writing over an unknown state"
-            exit 3
-        fi
-        if [[ "$DS_STATE" == "configured" ]]; then
-            info "not required, CodeQL default setup never runs for fork pull requests or in a merge queue:"
-            for n in "${DEFAULT_SETUP_CHECKS[@]}"; do printf '  - %s\n' "$n" >&2; done
-            CHECK_NAMES=(${KEPT[@]+"${KEPT[@]}"})
-        fi
+        info "not required, CodeQL default setup never runs for fork pull requests or in a merge queue:"
+        for n in "${DEFAULT_SETUP_CHECKS[@]}"; do printf '  - %s\n' "$n" >&2; done
+        CHECK_NAMES=(${KEPT[@]+"${KEPT[@]}"})
     fi
 
     if [[ ${#CHECK_NAMES[@]} -eq 0 ]]; then

@@ -293,42 +293,45 @@ expect_json "conversation resolution is carried over" "$sent" '.required_convers
 report "no PATCH is tried" "$(grep -q '^PATCH ' "$CASE/calls" && echo 1 || echo 0)" "PATCH sent"
 
 # CodeQL default setup posts Analyze (<language>) but never on a fork pull
-# request or in a merge queue; a workflow job with the prefix does both.
-CODEQL_RUNS='{"check_runs":[{"name":"Analyze (go)","conclusion":"success"},{"name":"codeql / Analyze (go)","conclusion":"success"},{"name":"lint","conclusion":"success"}]}'
+# request or in a merge queue. The workflow of the run tells it from a job of
+# the repository with a matching name.
+CODEQL_RUNS='{"check_runs":[
+  {"name":"Analyze (go)","conclusion":"success","details_url":"https://github.com/acme/widget/actions/runs/11/job/1"},
+  {"name":"Analyze (unit)","conclusion":"success","details_url":"https://github.com/acme/widget/actions/runs/22/job/2"},
+  {"name":"codeql / Analyze (go)","conclusion":"success","details_url":"https://github.com/acme/widget/actions/runs/22/job/3"},
+  {"name":"lint","conclusion":"success"}]}'
+codeql_repo() { # codeql_repo — baseline protection and a commit with both kinds of Analyze checks
+    checks_repo
+    respond GET "$PROT" 0 "$(compliant)"
+    respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 "$CODEQL_RUNS"
+    respond GET "$REPO/actions/runs/11" 0 '{"path":"dynamic/github-code-scanning/codeql"}'
+    respond GET "$REPO/actions/runs/22" 0 '{"path":".github/workflows/ci.yml"}'
+    respond PUT "$PROT" 0 '{}'
+}
 
 scenario checks-default-setup
-checks_repo
-respond GET "$PROT" 0 "$(compliant)"
-respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 "$CODEQL_RUNS"
-respond GET "$REPO/code-scanning/default-setup" 0 '{"state":"configured"}'
-respond PUT "$PROT" 0 '{}'
+codeql_repo
 run acme/widget --from-current-checks
 expect_exit "default-setup checks do not stop the run" 0
-expect_json "default-setup checks are not required" "$(body PUT "$PROT")" '.required_status_checks.contexts' '["codeql / Analyze (go)","lint"]'
-
-scenario checks-default-setup-off
-checks_repo
-respond GET "$PROT" 0 "$(compliant)"
-respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 "$CODEQL_RUNS"
-respond GET "$REPO/code-scanning/default-setup" 0 '{"state":"not-configured"}'
-respond PUT "$PROT" 0 '{}'
-run acme/widget --from-current-checks
-expect_json "an Analyze job of a workflow stays required" "$(body PUT "$PROT")" '.required_status_checks.contexts' '["Analyze (go)","codeql / Analyze (go)","lint"]'
+expect_json "only the default-setup check is left out" "$(body PUT "$PROT")" '.required_status_checks.contexts' '["Analyze (unit)","codeql / Analyze (go)","lint"]'
 
 scenario checks-default-setup-unreadable
-checks_repo
-respond GET "$PROT" 0 "$(compliant)"
-respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 "$CODEQL_RUNS"
-respond GET "$REPO/code-scanning/default-setup" 1 '' 'gh: Forbidden (HTTP 403)'
+codeql_repo
+respond GET "$REPO/actions/runs/11" 1 '' 'gh: Not Found (HTTP 404)'
 run acme/widget --from-current-checks
-expect_exit "an unreadable default-setup state exits 3" 3
-expect_no_write "an unreadable default-setup state gets no write"
+expect_exit "an unreadable run exits 3" 3
+expect_no_write "an unreadable run gets no write"
+
+scenario checks-default-setup-no-run
+codeql_repo
+respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 '{"check_runs":[{"name":"Analyze (go)","conclusion":"success"}]}'
+run acme/widget --from-current-checks
+expect_exit "an Analyze check without a run exits 3" 3
+expect_no_write "an Analyze check without a run gets no write"
 
 scenario checks-default-setup-only
-checks_repo
-respond GET "$PROT" 0 "$(compliant)"
-respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 '{"check_runs":[{"name":"Analyze (go)","conclusion":"success"}]}'
-respond GET "$REPO/code-scanning/default-setup" 0 '{"state":"configured"}'
+codeql_repo
+respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 '{"check_runs":[{"name":"Analyze (go)","conclusion":"success","details_url":"https://github.com/acme/widget/actions/runs/11/job/1"}]}'
 run acme/widget --from-current-checks
 expect_exit "only default-setup checks exits 5" 5
 expect_no_write "only default-setup checks gets no write"
