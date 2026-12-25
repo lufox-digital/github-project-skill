@@ -757,9 +757,14 @@ merged` and succeeds. The PR stays open, and nothing is red. Three more cases:
   central queue job. It polls for every other PR.
 - It polls while `renovate/stability-days` is not `success`, because GitHub does
   not wait for that status. An update without the status has no waiting time.
-  The age is three days, so the PR usually outlasts the job. Renovate merges it on
-  a later run once the age has passed and all checks are green. A lock-file refresh
-  for which Renovate finds no release date stays pending; merge it by hand.
+  The age is three days, so the PR usually outlasts the job. Once the age has
+  passed and all checks are green, Renovate merges it on a later run if the update
+  has `automerge` on. Where a repository's own configuration turns `automerge` off
+  and sets no label, re-run the auto-merge run as described below. A PR labelled
+  `deps-no-automerge` is never merged by the workflow, so a person merges it; the
+  shared preset sets that label on every update it excludes, such as major versions
+  and new image versions from registries like `ghcr.io`. A lock-file refresh for
+  which Renovate finds no release date stays pending; merge it by hand.
 - It also polls when GitHub refuses the auto-merge request, for example for a PR
   that changes a workflow file.
 
