@@ -292,6 +292,47 @@ expect_json "enforce_admins is carried over" "$sent" '.enforce_admins' 'true'
 expect_json "conversation resolution is carried over" "$sent" '.required_conversation_resolution' 'true'
 report "no PATCH is tried" "$(grep -q '^PATCH ' "$CASE/calls" && echo 1 || echo 0)" "PATCH sent"
 
+# CodeQL default setup posts Analyze (<language>) but never on a fork pull
+# request or in a merge queue; a workflow job with the prefix does both.
+CODEQL_RUNS='{"check_runs":[{"name":"Analyze (go)","conclusion":"success"},{"name":"codeql / Analyze (go)","conclusion":"success"},{"name":"lint","conclusion":"success"}]}'
+
+scenario checks-default-setup
+checks_repo
+respond GET "$PROT" 0 "$(compliant)"
+respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 "$CODEQL_RUNS"
+respond GET "$REPO/code-scanning/default-setup" 0 '{"state":"configured"}'
+respond PUT "$PROT" 0 '{}'
+run acme/widget --from-current-checks
+expect_exit "default-setup checks do not stop the run" 0
+expect_json "default-setup checks are not required" "$(body PUT "$PROT")" '.required_status_checks.contexts' '["codeql / Analyze (go)","lint"]'
+
+scenario checks-default-setup-off
+checks_repo
+respond GET "$PROT" 0 "$(compliant)"
+respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 "$CODEQL_RUNS"
+respond GET "$REPO/code-scanning/default-setup" 0 '{"state":"not-configured"}'
+respond PUT "$PROT" 0 '{}'
+run acme/widget --from-current-checks
+expect_json "an Analyze job of a workflow stays required" "$(body PUT "$PROT")" '.required_status_checks.contexts' '["Analyze (go)","codeql / Analyze (go)","lint"]'
+
+scenario checks-default-setup-unreadable
+checks_repo
+respond GET "$PROT" 0 "$(compliant)"
+respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 "$CODEQL_RUNS"
+respond GET "$REPO/code-scanning/default-setup" 1 '' 'gh: Forbidden (HTTP 403)'
+run acme/widget --from-current-checks
+expect_exit "an unreadable default-setup state exits 3" 3
+expect_no_write "an unreadable default-setup state gets no write"
+
+scenario checks-default-setup-only
+checks_repo
+respond GET "$PROT" 0 "$(compliant)"
+respond GET "$REPO/commits/abc1234def/check-runs?per_page=100" 0 '{"check_runs":[{"name":"Analyze (go)","conclusion":"success"}]}'
+respond GET "$REPO/code-scanning/default-setup" 0 '{"state":"configured"}'
+run acme/widget --from-current-checks
+expect_exit "only default-setup checks exits 5" 5
+expect_no_write "only default-setup checks gets no write"
+
 scenario checks-none
 checks_repo
 respond GET "$PROT" 0 "$(compliant)"

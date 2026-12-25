@@ -35,6 +35,9 @@
 #       strict ("require branches to be up to date") is sent as true, or as
 #       false when a merge_queue rule is in effect on the default branch:
 #       the queue replaces the author-side update strict would force.
+#       "Analyze (<language>)" checks of CodeQL default setup are left out:
+#       default setup never analyses pull requests from forks and never runs
+#       in a merge queue. An unreadable default-setup state exits 3.
 #
 #   bash init-branch-protection.sh <owner>/<repo> --solo
 #       Same as the first form, but with required_approving_review_count 0,
@@ -527,6 +530,29 @@ if [[ "$MODE" == "--from-current-checks" ]]; then
         "repos/$OWNER/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
         --jq '.check_runs[] | select(.conclusion == "success") | .name' \
         | sort -u)
+
+    # CodeQL default setup posts "Analyze (<language>)" under the GitHub Actions
+    # app, but never analyses a pull request from a fork and never runs on a
+    # merge_group ref. As a required context it would block both, so it is left
+    # out. A workflow job reports "codeql / Analyze (...)" and stays required.
+    KEPT=()
+    DEFAULT_SETUP_CHECKS=()
+    for n in ${CHECK_NAMES[@]+"${CHECK_NAMES[@]}"}; do
+        if [[ "$n" =~ ^Analyze\ \(.+\)$ ]]; then DEFAULT_SETUP_CHECKS+=("$n"); else KEPT+=("$n"); fi
+    done
+    if [[ ${#DEFAULT_SETUP_CHECKS[@]} -gt 0 ]]; then
+        if ! DS_STATE="$(gh api "repos/$OWNER/$REPO/code-scanning/default-setup" --jq '.state' 2>/dev/null)" \
+            || [[ -z "$DS_STATE" || "$DS_STATE" == "null" ]]; then
+            err "an Analyze (...) check ran, but the CodeQL default setup state is unreadable"
+            err "(GET repos/$OWNER/$REPO/code-scanning/default-setup) — not writing over an unknown state"
+            exit 3
+        fi
+        if [[ "$DS_STATE" == "configured" ]]; then
+            info "not required, CodeQL default setup never runs for fork pull requests or in a merge queue:"
+            for n in "${DEFAULT_SETUP_CHECKS[@]}"; do printf '  - %s\n' "$n" >&2; done
+            CHECK_NAMES=(${KEPT[@]+"${KEPT[@]}"})
+        fi
+    fi
 
     if [[ ${#CHECK_NAMES[@]} -eq 0 ]]; then
         err "no successful check-runs found on $DEFAULT_BRANCH @ ${HEAD_SHA:0:8}"
