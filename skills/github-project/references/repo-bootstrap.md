@@ -43,7 +43,8 @@ bash <skill-root>/skills/github-project/scripts/init-branch-protection.sh OWNER/
 bash <skill-root>/skills/github-project/scripts/init-branch-protection.sh OWNER/REPO --from-current-checks
 #    Discovers successful check-run names from /commits/{default}/check-runs
 #    and sets them as required contexts with strict=true (false once a merge
-#    queue is in effect): PATCHes the
+#    queue is in effect). Leaves out the "Analyze (<language>)" checks of
+#    CodeQL default setup, which never run for fork PRs. PATCHes the
 #    existing status-check block, or — when step 1 left none — re-PUTs the
 #    protection with every current setting carried over (the PATCH
 #    subresource answers 404 "Required status checks not enabled").
