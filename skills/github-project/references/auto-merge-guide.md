@@ -72,6 +72,7 @@ EOF
 | Old PRs not auto-merging | Opened before workflow existed | Comment `@dependabot rebase` / `@renovate rebase` to trigger `synchronize`. On a branch that is already up to date, Dependabot answers that there is nothing to rebase and pushes nothing: use `@dependabot recreate`, which overwrites edits made to the PR |
 | Every auto-merge/rebuild run ends in `startup_failure`, public repo, since 2026-12-02 | GitHub blocks `pull_request_target` by default; the run page banner says to configure an Actions policy | Create a repository Actions event policy for the workflow files — see [`pull_request_target` needs an Actions event policy](#pull_request_target-needs-an-actions-event-policy) |
 | `@dependabot` command gets no reply and no reaction | Dependabot did not act on it (cause unknown) | With no reply, reaction or new head after a few minutes, post the command again (observed 2026-12-19: the repeated `recreate` ran) |
+| Bot PR approved, checks green later, never merged; the auto-merge run says `Checks did not all pass within 15 minutes` | The base branch has no required status check or `allow_auto_merge` is off, so the shared workflow waits itself, for 15 minutes | See [The shared workflow waits 15 minutes without a required check](#the-shared-workflow-waits-15-minutes-without-a-required-check) |
 | Can't merge workflow file PRs | `GITHUB_TOKEN` lacks `workflows` scope | Merge manually; use workflow check in `auto-merge-direct.yml` template |
 | Auto-approve skipped, PR stuck `REVIEW_REQUIRED` or blank `reviewDecision` | Auto-approve raced with Copilot reviewer | Re-run the auto-approve workflow after Copilot finishes (a `startup_failure` run cannot be re-run: see the event-policy section); long-term fix is adding `pull_request_review` trigger — see [Auto-Approve Race Condition with Copilot Reviewer](#auto-approve-race-condition-with-copilot-reviewer) |
 
@@ -741,6 +742,44 @@ gh api repos/OWNER/REPO/branches/main/protection/required_pull_request_reviews -
 }
 EOF
 ```
+
+### The shared workflow waits 15 minutes without a required check
+
+`auto-merge-deps.yml` of `lufox-digital/.github` lets GitHub hold the merge when
+three things are true: the base branch has a required status check, in a ruleset or
+in classic branch protection, `allow_auto_merge` is on, and the branch has no
+merge queue. Otherwise the job polls the checks itself and gives up after
+`checks-timeout-minutes`: 15 by default, 25 at most, because the job ends after 30
+minutes. It then prints `Checks did not all pass within 15 minutes — approved, not
+merged` and succeeds. The PR stays open, and nothing is red. Two more cases:
+
+- On a merge-queue branch the job leaves Renovate's PRs of `lufox-digital` to the
+  central queue job. It polls for every other PR.
+- It also polls when GitHub refuses the auto-merge request, for example for a PR
+  that changes a workflow file.
+
+When runners are scarce, checks wait longer than that. On 2026-12-24 the checks of
+one pull request in `t3x-lf-be-email-confirm` took more than an hour. On
+2026-12-25, 23 of the 111 repositories in `lufox-digital` that call the workflow
+had no merge queue and lacked a required check or `allow_auto_merge`.
+
+A PR that is already stuck: when its checks are green, re-run its auto-merge run
+(`gh run rerun <run-id> --repo OWNER/REPO`). A changed setting alone starts no run.
+
+Before you add the workflow to a repository, compare how long its checks take from
+the first queued job to the last result, and read the settings:
+
+```bash
+R=OWNER/REPO; B=$(gh api "repos/$R" --jq .default_branch)
+gh api "repos/$R" --jq .allow_auto_merge
+gh api "repos/$R/rules/branches/$B" --jq '[.[].type]'   # required_status_checks, merge_queue
+gh api "repos/$R/branches/$B" --jq '.protection.required_status_checks.contexts'  # classic protection
+```
+
+If the checks can take longer than 15 minutes, require the one check that sums up
+the CI run and set `allow_auto_merge` to true. The cost: a red or stuck required
+check then blocks every merge to that branch, those of people included, so the
+repository's owner decides.
 
 ## Auto-merged PRs leave the base branch without post-merge CI
 
