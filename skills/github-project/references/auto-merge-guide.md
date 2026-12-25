@@ -751,10 +751,15 @@ in classic branch protection, `allow_auto_merge` is on, and the branch has no
 merge queue. Otherwise the job polls the checks itself and gives up after
 `checks-timeout-minutes`: 15 by default, 25 at most, because the job ends after 30
 minutes. It then prints `Checks did not all pass within 15 minutes — approved, not
-merged` and succeeds. The PR stays open, and nothing is red. Two more cases:
+merged` and succeeds. The PR stays open, and nothing is red. Three more cases:
 
 - On a merge-queue branch the job leaves Renovate's PRs of `lufox-digital` to the
   central queue job. It polls for every other PR.
+- It polls while `renovate/stability-days` is not `success`, because GitHub does
+  not wait for that status. An update without the status has no waiting time.
+  The age is three days, so the PR usually outlasts the job. Renovate merges it on
+  a later run once the age has passed and all checks are green. A lock-file refresh
+  for which Renovate finds no release date stays pending; merge it by hand.
 - It also polls when GitHub refuses the auto-merge request, for example for a PR
   that changes a workflow file.
 
