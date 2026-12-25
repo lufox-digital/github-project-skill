@@ -616,6 +616,8 @@ The signature is a PR that is **green and ejected**: `state: OPEN`, `mergeStateS
 
 Measured 2026-09-18: a 21-repository template sync produced 237 queued jobs org-wide. Two consumers with merge queues (`check_response_timeout_minutes: 60`, 40 and 16 required contexts on `merge_group`) each had their PR ejected **twice**. At the point of diagnosis one entry's `CI` run had been executing for 65 minutes against a 60-minute budget. Neither PR had a failing check at any point.
 
+180 minutes is no safe value either. Measured 2026-12-24 in an organisation on the GitHub Free plan: an entry with `check_response_timeout_minutes: 180` was ejected twice without a failed check. The second time its last required check turned green 5 seconds after the ejection. At that time 165 workflow runs waited in the 40 most recently active repositories. The entry merged after the timeout was raised to 360, the largest value GitHub accepts. Before you raise it, read the job backlog and compare the queue wait with the timeout; the value is a repository setting, so its owner decides.
+
 ```bash
 # Is this an ejection-by-timeout rather than a failure?
 gh api "repos/$R/rulesets" --jq '.[].id' | while read -r id; do
