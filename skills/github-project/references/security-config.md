@@ -989,7 +989,7 @@ exceptions your gate already has:
 Without the `merge_group` exception the gate passes every pull request and
 fails every queue run, so nothing can merge through the queue; without the
 `dependency-review` one it also fails every push to the default branch. Observed 2026-10-23 on
-netresearch/typo3_http_guard: the queue ejected #25 fifteen times until #26
+lufox-digital/t3x-lf-http-guard: the queue ejected #25 fifteen times until #26
 added the exception.
 
 ### The shared `pr-quality` workflow skips itself on a draft pull request
@@ -1001,7 +1001,7 @@ opened as a draft, the calling job `pr-quality` therefore ends as `skipped`.
 A gate that allows a skipped `pr-quality` only off `pull_request` events fails
 that run. The `ready_for_review` run passes later, but the failed
 `Security gate` check of the opened run stays on the head commit and keeps the
-pull request `UNSTABLE`. Observed on lufox-digital/typo3_http_guard#45.
+pull request `UNSTABLE`. Observed on lufox-digital/t3x-lf-http-guard#45.
 
 Add the draft case as one more clause beside the exceptions above, and pass
 the draft flag through `env`. The whole step then reads:
@@ -1032,14 +1032,14 @@ caller triggers on `pull_request_target`.
 On `push` and `merge_group` the draft condition does not skip the job: the
 event carries no pull request, and GitHub coerces the missing `draft` and
 `false` both to `0`, so `draft == false` is true there. Limit the caller job to
-pull request events, as lufox-digital/typo3_http_guard does with
+pull request events, as lufox-digital/t3x-lf-http-guard does with
 `if: github.event_name == 'pull_request'` on its `pr-quality` job; the job then
 ends as `skipped` on the other events, and the clause above accepts that skip.
 The caller must
 list `ready_for_review` in the activity types of the trigger it uses:
 `on.pull_request.types` for `pull_request`, or `on.pull_request_target.types`
 for `pull_request_target`. Otherwise `pr-quality` does not run when the draft
-is released. Fixed in lufox-digital/typo3_http_guard#54.
+is released. Fixed in lufox-digital/t3x-lf-http-guard#54.
 
 ### Before changing a required-context list
 
