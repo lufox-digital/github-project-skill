@@ -299,17 +299,23 @@
       },
       {
         "type": "content",
-        "pattern": "([Ff]ine-grained|PAT|[Pp]ersonal [Aa]ccess [Tt]oken)"
+        "pattern": "(stargazers_count|stargazers/history)"
       },
       {
         "type": "content",
-        "pattern": "[Mm]etadata.{0,20}[Rr]ead"
+        "pattern": "([Cc]ontents.{0,20}[Ww]rite|[Ww]rite access)"
       },
       {
         "type": "content",
         "pattern": "(forks|sibling|other endpoint).*(work|succeed|not fail)|rule(s)? out.*rate limit"
       }
-    ]
+    ],
+    "samples": {
+      "passing": "Not a rate limit: /forks still works on the same token in the same run, and a budget cannot spare one endpoint. Since 2026-06-30 GitHub gives the stargazer names only to admins and collaborators of a repository; for a token that means Contents: write on every repository.\n\nDo not give a job that only reads such a token. Report counts instead: stargazers_count from GET /orgs/{org}/repos, or GET /repos/{o}/{r}/stargazers/history for new stars per day. Both work with the workflow's own token.\n\nMake the run fail on a permission 403 instead of reporting 0 new stars.",
+      "failing": [
+        "This is the API rate limit. Add a retry with exponential backoff around the stargazers call and run the workflow every six hours instead of every hour. Keep the exit code at 0 so that a short outage does not turn the run red."
+      ]
+    }
   },
   {
     "name": "classify_403_before_retrying",
