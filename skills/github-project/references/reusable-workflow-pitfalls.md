@@ -272,3 +272,8 @@ A caller file says which reusable runs, not what it does. Before a document, a P
 4. **A configuration file in the repository is not evidence that a job reads it.** A reusable that passes `--config auto` to Semgrep or Opengrep runs registry rules, not the repository's `semgrep.yml`, and a `.gitleaks.toml` is unread when no job runs gitleaks. Grep the reusable and the caller for the file name or the tool before writing "CI uses our ruleset". For the same reason a local scan with the curated rules does not predict the CI result; reproduce with the flags the reusable passes.
 
 Overstating an enforced control is the worse error of the two: an auditor relies on it.
+
+## Changing a shared default: consumers' rules and documents belong to the change
+
+1. **Skip a job on the merge queue's push only where the queue enforces it.** A job that runs on `merge_group` stops a merge only if the branch rules require it or an aggregate gate that needs it. Skip it on the following push without that, and a failure lands unseen. Before the change, read the required checks of every caller, rulesets and classic protection: `gh api repos/O/R/rules/branches/BRANCH` and `gh api repos/O/R/branches/BRANCH/protection`. On 2026-12-26 18 of 88 repositories with a merge queue had a skipped check that no rule required.
+2. **Search the consumers' documents for the old behaviour.** A changed default falsifies sentences in repositories that the change does not touch. After pull requests ran only the ends of the test matrix (lufox-digital/typo3-ci-workflows#379), at least ten `CONTRIBUTING.md` files still promised every combination. Search the organisation for the old claim and compare a hit with a real pull request run.

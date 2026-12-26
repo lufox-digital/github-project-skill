@@ -53,6 +53,10 @@ This covers a file released from its own source repository. Template-managed fil
 
 **Measured:** agent-harness v1.11.0 sent `verify-harness.sh` to 40 GitHub repositories. 37 of the 40 PRs were opened after a defect from the first reviews had been filed ([agent-harness-skill#132](https://github.com/lufox-digital/agent-harness-skill/issues/132)); all 40 repositories got a second PR with the fix in v1.11.2.
 
+### A sentence about one repository comes from that repository
+
+A pull request body or review text that is reused for every repository states each fact for all of them. Read the fact per repository in the script that posts the text and stop on a mismatch, or leave the sentence out. On 2026-12-25 26 texts said "the branch rules require `All security checks`", and one repository did not require it.
+
 ### Dry-run manifest format
 
 Emit a table — one row per repo, one column per step. Do not execute until the user approves the plan.

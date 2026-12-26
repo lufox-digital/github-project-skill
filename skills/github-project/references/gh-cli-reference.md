@@ -362,6 +362,15 @@ NOT count against the quota):
 gh api rate_limit --jq '(.resources.core? // empty) | {remaining, reset}'
 ```
 
+When other agents or sessions share the account, read the headers of a real call
+instead. On 2026-12-24 `rate_limit` reported `core.remaining` 3617 while a REST
+call in the same second got 403 with `X-Ratelimit-Remaining: 0` and another reset
+time:
+
+```bash
+gh api -i repos/OWNER/REPO 2>&1 | grep -i '^x-ratelimit'
+```
+
 ### REST and GraphQL are separate budgets — read both, and never score an error as a state
 
 A user token carries two budgets that reset independently, **and they are not
