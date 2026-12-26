@@ -140,10 +140,10 @@ gh api repos/lufox-digital/t3x-EXTNAME/topics -X PUT \
   -f names='["typo3","typo3-extension","php","DOMAIN1","DOMAIN2"]'
 
 # Enable projects
-gh repo edit netresearch/t3x-EXTNAME --enable-projects
+gh repo edit lufox-digital/t3x-EXTNAME --enable-projects
 
 # Update description
-gh repo edit netresearch/t3x-EXTNAME \
+gh repo edit lufox-digital/t3x-EXTNAME \
   --description "TYPO3 extension for PURPOSE - by Lufox"
 ```
 

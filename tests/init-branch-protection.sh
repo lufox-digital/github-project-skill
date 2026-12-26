@@ -488,7 +488,7 @@ run acme/widget --merge-queue
 expect_exit "a required default-setup Analyze context exits 6" 6
 report "the refusal names the Analyze context" "$(grep -qF -- '- Analyze (actions)' <<<"$OUT"; echo $?)" "context not named"
 report "the refusal names the ruleset-required Analyze context" "$(grep -qF 'Ruleset(s) 9: remove them' <<<"$OUT"; echo $?)" "ruleset not named"
-report "the refusal names the shared CodeQL workflow as the remedy" "$(grep -qF 'netresearch/.github/.github/workflows/codeql.yml@main' <<<"$OUT"; echo $?)" "remedy missing"
+report "the refusal names the shared CodeQL workflow as the remedy" "$(grep -qF 'lufox-digital/.github/.github/workflows/codeql.yml@main' <<<"$OUT"; echo $?)" "remedy missing"
 report "the remedy disables default setup first" "$(grep -qF 'code-scanning/default-setup -f state=not-configured' <<<"$OUT"; echo $?)" "disable step missing"
 report "the PATCH keeps an unpinned context for any app (-1)" "$(grep -qF -- "<<<'{\"strict\":false,\"checks\":[{\"context\":\"lint\",\"app_id\":15368},{\"context\":\"DCO\",\"app_id\":-1}]}'" <<<"$OUT"; echo $?)" "PATCH command wrong"
 expect_no_write "a required default-setup Analyze context gets no write"
@@ -529,7 +529,7 @@ respond GET "$DEFAULT_SETUP" 0 '{"state":"configured","languages":["actions","py
 run acme/widget --merge-queue
 expect_exit "a code_scanning rule for CodeQL next to default setup exits 6" 6
 report "the refusal says fork pull requests stay blocked" "$(grep -qF 'every fork pull request' <<<"$OUT"; echo $?)" "fork cause missing"
-report "the refusal names the shared CodeQL workflow" "$(grep -qF 'netresearch/.github/.github/workflows/codeql.yml@main' <<<"$OUT"; echo $?)" "remedy missing"
+report "the refusal names the shared CodeQL workflow" "$(grep -qF 'lufox-digital/.github/.github/workflows/codeql.yml@main' <<<"$OUT"; echo $?)" "remedy missing"
 expect_no_write "a code_scanning rule next to default setup gets no write"
 
 scenario mq-codeql-rule-advanced-setup
