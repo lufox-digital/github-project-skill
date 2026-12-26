@@ -305,7 +305,7 @@ if [[ "$MODE" == "--merge-queue" ]]; then
         err "Replace CodeQL default setup with a workflow job first:"
         err "  1. gh api -X PATCH repos/$OWNER/$REPO/code-scanning/default-setup -f state=not-configured"
         err "     (GitHub refuses uploads from a workflow while default setup is on)"
-        err "  2. add a job calling netresearch/.github/.github/workflows/codeql.yml@main with"
+        err "  2. add a job calling lufox-digital/.github/.github/workflows/codeql.yml@main with"
         err "     languages: auto, in a workflow that has merge_group: in on:"
         err "Its codeql / Analyze (...) checks report on fork pull requests and in the queue."
         err "A ruleset code_scanning rule for CodeQL may gate the pull request after that:"

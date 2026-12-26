@@ -489,7 +489,7 @@ When a consumer repo's template-drift check fails and the fix is "remove a thing
 ```
 1. Identify all consumers of the affected template path
    # Use the REST endpoint, NOT `gh search code` — see "Enumerating repos" below.
-   gh api --paginate "search/code?q=%22templates/<template-name>%22+org:netresearch&per_page=100" \
+   gh api --paginate "search/code?q=%22templates/<template-name>%22+org:lufox-digital&per_page=100" \
      --jq '.items[] | "\(.repository.name)|\(.path)"' | sort -u
 
 2. Open the template-side PR first
