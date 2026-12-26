@@ -5,7 +5,8 @@
 #
 # Every hook below ALSO runs in CI (via the reusable validate.yml workflow
 # from netresearch/skill-repo-skill). CI is the authoritative backstop;
-# local hooks are pinned by `rev:` and Renovate bumps them automatically.
+# local hooks are pinned by `rev:`. Renovate bumps them, except the hooks of
+# skill-repo-skill, which load their check scripts from its main at run time.
 #
 # See netresearch/agent-harness-skill references/enforcement-mechanisms.md
 # for the CI/Hook Parity Principle in full.

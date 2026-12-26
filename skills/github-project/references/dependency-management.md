@@ -574,6 +574,13 @@ gh pr list --author app/renovate --state open --json number,title,headRefName
 | `platformAutomerge` | `true` | Use GitHub's auto-merge (Renovate enables it) |
 | `automerge` | `true` | Enable auto-merge for matching packages |
 
+### Overriding a preset's `automerge` and labels
+
+- **A top-level `automerge: false` loses to a `packageRules` entry of the preset.** Write a rule of your own; it comes after the preset's.
+- **`matchPackageNames: ["*"]` skips `lockFileMaintenance`,** which has no package name. Match by `matchUpdateTypes`.
+- **`addLabels` accumulates.** A later rule with another list, or with `[]`, keeps a hold label. `addLabels: null` removes all labels that earlier rules added, not only the hold. To lift only the hold, exclude the package from the rule that adds it, and limit the exclusion with `matchManagers`; without that, the hold is lifted for every manager that updates the package.
+- **Check the effective rule before the merge:** call `applyPackageRules` from `renovate/dist/util/package-rules/index.js` with the old and the new configuration, once per manager and update type.
+
 ### GitHub Actions digest pinning — exempt org-owned resources (last-match-wins)
 
 Renovate applies the **last matching `packageRule`**, so rule order decides pinning. If a repo opts into `helpers:pinGitHubActionDigests` (which SHA-pins *all* actions), an exemption for org-owned resources placed only in a *shared* preset is overridden by the later opt-in preset — and Renovate SHA-pins your own reusable workflows (`org/.github/...@main` → `@<sha>`), which are meant to track a branch so fixes reach every consumer without a per-repo digest bump.

@@ -385,6 +385,8 @@ jobs:
 
 **Important:** Always set `fail_level: error` with reviewdog. Without it, actionlint warnings appear as annotations but do not fail the check, allowing broken workflows to be merged.
 
+**Without write permission, ten reported findings fail the job whatever `fail_level` says.** When the token may not create a check run (`github-pr-check`, the default reporter, without `checks: write`) or a review comment (`github-pr-review` without `pull-requests: write`), reviewdog writes log annotations instead and returns an error from ten on (reviewdog v0.21.3). With `github-pr-check`, a pull request reports only its changed files (`filter_mode: file`) and a push reports all, so `main` can be red while every pull request is green (lufox-digital/.github#713). Fix the findings; a new ShellCheck release can add them without a change of yours.
+
 ### SARIF Upload (GitHub Code Scanning)
 
 ```yaml
