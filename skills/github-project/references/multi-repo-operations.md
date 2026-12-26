@@ -57,6 +57,18 @@ This covers a file released from its own source repository. Template-managed fil
 
 A pull request body or review text that is reused for every repository states each fact for all of them. Read the fact per repository in the script that posts the text and stop on a mismatch, or leave the sentence out. On 2026-12-25 26 texts said "the branch rules require `All security checks`", and one repository did not require it.
 
+### Changing the texts after an organisation rename
+
+GitHub redirects the old repository address only until the next owner of the old name creates a repository with the same name. Then a link with the old name leads to a stranger's repository. GitHub [retires some old names for good](https://docs.github.com/en/organizations/managing-organization-settings/renaming-an-organization), so that nobody can create them again: a public repository that contains an action listed on GitHub Marketplace, or that had more than 100 clones or more than 100 uses of GitHub Actions in the week before the rename, and a public container image with more than 5,000 downloads. The lock covers only these repositories and images. Every other old name is open to the next owner. A `uses:` line gets no redirect at all: [GitHub's documentation](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository) says that the workflow fails with `repository not found`. A search and replace over all repositories is not enough, because the same word means different things:
+
+- **A sentence that names the old address on purpose stays.** Container images from before the rename can exist only there, and old signatures carry the old identity. Releases move with the repository, so their links change. Read each hit with the four lines around it: the sentence stays only if it describes the state before the rename.
+- **An upgrade guide needs a new step, not only a new name.** An existing installation still has the old address in its `compose.yml` or manifest. `docker pull NEW:latest` followed by a restart starts the old image again. Write before the pull: change `image:` to the new address. Replace `docker compose restart` in the guide with `docker compose up -d`, because a restart does not read the changed file.
+- **A program that compares stored records with new ones needs both names.** Map the old name to the new one at the comparison. Do not rewrite the records, and do not map a Git ref that contains the same word.
+- **Package names and import paths are no addresses.** A Go module path and a Composer or npm package name keep the old name until the package itself is renamed.
+- **The wording of a changelog entry stays,** because it says what was true at its date. A link in it gets the new address.
+
+Start with the places that somebody runs or follows: `uses:`, `docker pull`, `curl` and `wget` commands, release templates (`.goreleaser.yml`), issue templates and the address for security reports. After the change, count the hits again in a clone of each repository, and read what remains.
+
 ### Dry-run manifest format
 
 Emit a table — one row per repo, one column per step. Do not execute until the user approves the plan.
