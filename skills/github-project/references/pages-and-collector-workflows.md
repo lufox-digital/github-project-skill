@@ -46,11 +46,12 @@ def is_rate_limited(response):
 
 [GitHub restricted](https://github.blog/changelog/2026-06-30-upcoming-access-restrictions-to-public-api-endpoints-and-ui-views/) `GET /repos/{o}/{r}/stargazers` and `GET /repos/{o}/{r}/subscribers` to each repo's admins and collaborators — they were being scraped to harvest user data. `GET /users/{u}/subscriptions` is deprecated and returns empty. The UI views `/stargazers`, `/stargazers/you_know` and `/watchers` are restricted too; `/network/dependents` is not.
 
-- **The Actions `GITHUB_TOKEN` is neither an admin nor a collaborator**, so it 403s on *every* repo — including the one the workflow runs in, with `Metadata: read` granted. `/forks` is unaffected.
-- **Fix: a fine-grained PAT** whose owner is a collaborator. Both endpoints need only [Metadata: read](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens), which every fine-grained PAT carries by default — no extra permission to tick, and nothing under "Organization permissions".
-- **Scope the PAT to *All repositories*, not a hand-picked list** (org policy permitting). A collector walks the org from `GET /orgs/{org}/repos`, so a select-repository PAT keeps discovering repos it may not read: every repo created after the PAT was minted degrades to a permission 403 and, in a collector that swallows per-item errors, disappears from the output with no signal. The failure grows silently as the org does.
+- **The names need write access to the code.** GitHub's [permission list](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) has both endpoints under "Contents" with the access `write` (read on 2026-12-26). A workflow token or a fine-grained PAT with less gets a 403. `Metadata: read` is refused too (measured on 2026-12-24 with a workflow token), although the pages of the two endpoints name it. With `contents: write`, the workflow token reads the names of its own repository only.
+- **Do not create a token for the names in a job that only reads.** Such a token can change the code of every repository it covers. A collector rarely needs the names. These sources need only `Metadata: read`, so the workflow's own token is enough for public repositories:
+  - the current count: `stargazers_count` in `GET /orgs/{org}/repos`, no extra request per repository;
+  - new stars per day: `GET /repos/{o}/{r}/stargazers/history`, one entry per week with `week` (Unix time), `total` and `days` (7 counts from Sunday). the days are not UTC days;
+  - forks: `GET /repos/{o}/{r}/forks` with `created_at` and the owner.
 - **The status code differs by token type:** an Actions token gets `403`; a user PAT gets **`404`** on repos where it is not a collaborator (GitHub hides existence rather than admitting the block). Don't read that 404 as "repo gone".
-- A PAT expires. Make the run fail loudly and name the secret, or the collector silently reverts to reporting no news.
 
 ## A systemic error must abort; only per-item errors may degrade
 
@@ -65,6 +66,17 @@ def is_rate_limited(response):
   ```
 - **Read the token with a default, and check it.** `os.environ["TOKEN"]` raises `KeyError` before any handler is installed; worse, Actions sets a *missing* secret to the **empty string**, so the variable exists and the failure is a silent 401. `os.environ.get("TOKEN", "")` plus an explicit emptiness check catches both.
 - **A green run proves nothing on its own — assert on the failure count.** `Found: 0 star(s)` with 0 failed fetches is real; with 556 failed fetches it is an outage.
+- **Compare the size of the population with the previous run.** The failure count cannot show that the run looked at the wrong things. After an organisation rename, a placeholder organisation can hold the old name: `GET /orgs/{old}/repos` then answers 200 with the placeholder's repositories instead of redirecting. A star collector that kept the old name got a list of 1 repository, the day before of 294, and was green on 19 days in a row without a message. When the workflow runs in the organisation that it reads, take the owner from `github.repository_owner`. In every case, fail before the scan when the listing holds fewer than half of the repositories in the saved state. Leave the saved state untouched in that case, or the next run accepts the small list as its baseline.
+
+### Report what a collector missed
+
+To list the events of a gap after the collector works again, take each kind from the source that has a date. Read all pages of each endpoint (`gh api --paginate`) before you filter by time:
+
+1. Find both ends in the channel that the reader sees, not in the run list, because the runs were green. The start is the end of the period of the last message before the gap. The end is the start of the period of the first message after it.
+2. Stars: `GET /repos/{o}/{r}/stargazers` with `Accept: application/vnd.github.star+json` returns `starred_at`, oldest first. The request needs a token with write access to the code, for example the `gh` login of an owner on their own machine. Without one, use `/stargazers/history` from the section above: it gives a count per day, and its days are not UTC days, so the count for a gap stays an estimate.
+3. Forks: `created_at` from `GET /repos/{o}/{r}/forks`.
+4. Dependents: GitHub gives no date. Compare the saved states (the collector's artifact) from before and after the gap, and map the old organisation name to the new one first, or every own repository looks new.
+5. Check the stars: the saved count before the gap, plus the new stars, minus the saved count after the gap, gives the number of removed stars. A star that was given and removed inside the gap appears in none of these numbers, and a new star that was removed after the gap makes the result too small. Name both limits in the report.
 
 ### Cross-run state: `dawidd6/action-download-artifact` matches any branch
 
