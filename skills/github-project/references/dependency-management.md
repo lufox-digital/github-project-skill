@@ -942,7 +942,7 @@ if: >- # zizmor: ignore[bot-conditions] -- in addition to the author check
    github.actor == 'renovate[bot]')
 ```
 
-The org reusable `netresearch/.github/.github/workflows/auto-merge-deps.yml` checks both. When a local workflow is replaced by a reusable, compare every condition of the old job with the reusable's: netresearch/docker-ftp-server#132 dropped a local `github.actor` check this way, and the reusable lacked it until netresearch/.github#526.
+The org reusable `lufox-digital/.github/.github/workflows/auto-merge-deps.yml` checks both. When a local workflow is replaced by a reusable, compare every condition of the old job with the reusable's: netresearch/docker-ftp-server#132 dropped a local `github.actor` check this way, and the reusable lacked it until netresearch/.github#526.
 
 ### The gitleaks Action Fails on Dependabot/Renovate PRs
 
@@ -1095,7 +1095,7 @@ A transitive package can be pinned below its fixed version by a direct dependenc
 
 ## Migrating to bun: the reusable audit still runs `npm audit`
 
-`netresearch/.github/.github/workflows/node-audit.yml` accepts `package-manager: bun`, but its bun path only installs with bun: it then synthesizes a lockfile with `npm i --package-lock-only --ignore-scripts` and gates on `npm audit --audit-level=…`. npm's resolver is stricter than bun's, so a peer-dependency conflict that `bun install` resolves can fail that step with `ERESOLVE`, and `npm audit` and `bun audit` can report different findings or severities. A green `bun audit` locally therefore does not predict the gate — reproduce it with the same two npm commands. Such a failure can predate the migration: check whether the npm path is already red on `main` before blaming the switch.
+`lufox-digital/.github/.github/workflows/node-audit.yml` accepts `package-manager: bun`, but its bun path only installs with bun: it then synthesizes a lockfile with `npm i --package-lock-only --ignore-scripts` and gates on `npm audit --audit-level=…`. npm's resolver is stricter than bun's, so a peer-dependency conflict that `bun install` resolves can fail that step with `ERESOLVE`, and `npm audit` and `bun audit` can report different findings or severities. A green `bun audit` locally therefore does not predict the gate — reproduce it with the same two npm commands. Such a failure can predate the migration: check whether the npm path is already red on `main` before blaming the switch.
 
 Pin the third-party actions the migration adds (`oven-sh/setup-bun` and the like) by commit SHA in the first commit that adds them. SonarCloud's `githubactions:S7637` ("External GitHub Actions and workflows should be pinned to a commit hash") flags a tag-pinned line, and SonarCloud also reports it to GitHub code scanning (tool `SonarCloud`), where the alert stays until a new analysis clears it. The org's own reusables stay `@main` (see `reusable-workflow-pitfalls.md`, "Own reusables stay `@main`").
 
@@ -1103,7 +1103,7 @@ Pin the third-party actions the migration adds (`oven-sh/setup-bun` and the like
 
 GitHub's dependency graph parses `package-lock.json`, `yarn.lock` and `pnpm-lock.yaml`, but not `bun.lock` ([supported ecosystems](https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems)). For a bun project it reads only `package.json`, so no transitive package and no resolved version reaches Dependabot alerts. "0 open alerts" in a bun repository therefore says nothing about the packages in its lock file.
 
-The fix is the org reusable `netresearch/.github/.github/workflows/bun-dependency-submission.yml@main`. It reads every `bun.lock` with syft and posts the result to the Dependency Submission API. Call it on every push to the default branch. The calling job must grant `contents: write`, which the API requires; without it the run ends in `startup_failure`. The workflow header carries the caller snippet.
+The fix is the org reusable `lufox-digital/.github/.github/workflows/bun-dependency-submission.yml@main`. It reads every `bun.lock` with syft and posts the result to the Dependency Submission API. Call it on every push to the default branch. The calling job must grant `contents: write`, which the API requires; without it the run ends in `startup_failure`. The workflow header carries the caller snippet.
 
 What to expect after the first run:
 
