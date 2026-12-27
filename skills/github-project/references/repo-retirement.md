@@ -82,14 +82,18 @@ Observed in December 2026 with `netresearch/nr-http-guard`, which continues as
 "registered extension key … but this key was already set".
 
 So the release notes, the README of the former package and the upgrade guide give
-the commands with the version. `X.Y` is the first version released under the new
-name. It must be higher than every tag with the former name:
+the commands with the version. `X.Y.Z` is the first version released under the new
+name, written in full. It must be higher than every tag with the former name. With
+`^1.2` for a first version 1.2.2, Composer can still take the former tag 1.2.1:
 
 ```bash
 composer remove --no-update vendor/old-name
-composer require --no-update vendor/new-name:^X.Y
+composer require --no-update vendor/new-name:^X.Y.Z
 composer update vendor/new-name
 ```
+
+If the update fails because another package is locked at an older version, repeat
+the last command with `--with-all-dependencies`. It can also update other packages.
 
 ## 3. Merge, then let CI settle
 
