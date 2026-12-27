@@ -160,7 +160,7 @@ Ids of webhook deliveries have 19 digits, and `gh api --jq` reads every number a
 |---|---|
 | `--jq '.[0].id'` | `3861858926265917440` |
 | `--jq '"\(.[0].id)"'` | `3861858926265917400` |
-| no `--jq`, raw answer piped into `jq '"\(.[0].id)"'` (jq 1.8.2) | `3861858926265917440` |
+| no `--jq`, raw answer piped into `jq -r '"\(.[0].id)"'` (jq 1.8.2) | `3861858926265917440` |
 
 So call `gh api` without `--jq`, save its raw answer to a file, and read the file with `jq` 1.8 or Python only after `gh api` exited 0: `if gh api … >out.json 2>err.txt; then jq -r '…' out.json; fi`. A 404 for an id that a list returned a moment ago is a reason to compare the digits.
 
