@@ -152,6 +152,18 @@ On an HTTP error `gh api` writes the JSON error body to **stdout** and exits non
 
 One path that GitHub cannot resolve sets the exit status to 1, and the rest of the answer is still there. A query over many branches with `file(path:"composer.json")` exits 1 as soon as one branch has no such file: `data` holds every other value, that field is `null`, and the `errors` array holds an entry with `"type": "NOT_FOUND"`. With `2>/dev/null` this looks like a failed call. Ask on the repository instead, with one alias per branch: `repository(owner:"OWNER", name:"REPO"){ b1: object(expression:"BRANCH:composer.json"){ ... on Blob { text } } }`, where `BRANCH` is the name of the branch. `object` is a field of the repository, not of a commit, and `HEAD:` reads the default branch only. A missing file gives `null`, no error and exit status 0. Where you keep `file(path:)`, save stdout to a file and accept exit status 1 only when `data` is not null and every entry of `errors` has the type `NOT_FOUND`. Any other entry is a failure. (Measured on 2026-12-27.)
 
+### `--jq` rounds large numbers
+
+Ids of webhook deliveries have 19 digits, and `gh api --jq` reads every number as a 64-bit float. A bare `.id` is correct only when the float holds the id exactly, which was so for all 90 delivery ids checked (each a multiple of 512). Another id above 2^53 can come out wrong even as a bare number. In a string interpolation, with `tostring`, `@tsv` or `@json`, and inside an object such as `{id}`, the last digits are rounded for delivery ids too, and the next request with that id answers HTTP 404. Measured with gh 2.108.0 on the same delivery:
+
+| Filter | Output |
+|---|---|
+| `--jq '.[0].id'` | `3861858926265917440` |
+| `--jq '"\(.[0].id)"'` | `3861858926265917400` |
+| no `--jq`, raw answer piped into `jq '"\(.[0].id)"'` (jq 1.8.2) | `3861858926265917440` |
+
+So call `gh api` without `--jq`, save its raw answer to a file, and read the file with `jq` 1.8 or Python only after `gh api` exited 0: `if gh api … >out.json 2>err.txt; then jq -r '…' out.json; fi`. A 404 for an id that a list returned a moment ago is a reason to compare the digits.
+
 ### `author_association` depends on who reads it
 
 `author_association` on issues, comments and pull requests is computed for the reader, not stored with the author. An organization member whose membership is private shows as `MEMBER` only to readers who can see that membership, which in practice means other members. An anonymous request, or a token whose owner is not a member, sees the same author as `CONTRIBUTOR` or `NONE`.
