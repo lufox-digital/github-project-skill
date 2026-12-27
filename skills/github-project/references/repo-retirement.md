@@ -49,6 +49,48 @@ Add a notice at the top of the README. In an `.rst` README use bold text
 between `----` transitions — GitHub renders RST admonitions as plain text
 (see `repository-structure.md`).
 
+### When the package continues under a new name
+
+Two repositories are involved. The repository with the history gets the new name
+and carries the new package. A second repository, which Packagist reads for the
+former package, keeps the former `name` in its `composer.json`. Steps 2 to 5 of
+this page apply only to that second repository. Never archive the repository of
+the new package.
+
+Work in this order:
+
+1. A person with a Packagist account submits the repository of the new package. If
+   you have no account, ask for this step and wait. A release workflow that checks
+   Packagist fails without the package.
+2. Push a branch and read
+   `https://repo.packagist.org/p2/vendor/new-name~dev.json`. The new commit shows
+   that Packagist updates by itself.
+3. Tag the first release under the new name.
+4. Test the switch with the published packages, in a project that has the former
+   package.
+5. Mark the former package as abandoned with `"abandoned": "vendor/new-name"` and
+   archive its repository.
+
+**The new name also lists the old tags.** Packagist reads every tag of the
+repository for the new package, also tags whose `composer.json` has the former
+name. If the new version declares a `conflict` with the former package, `composer
+require vendor/new-name` without a version takes the newest old tag. That
+installs the old code a second time beside the former package. The abandoned
+notice leads users there, because it names the replacement without a version.
+Observed in December 2026 with `netresearch/nr-http-guard`, which continues as
+`lufox/lf-http-guard`: Composer installed 0.2.1 under the new name and ended with
+"registered extension key … but this key was already set".
+
+So the release notes, the README of the former package and the upgrade guide give
+the commands with the version. `X.Y` is the first version released under the new
+name. It must be higher than every tag with the former name:
+
+```bash
+composer remove --no-update vendor/old-name
+composer require --no-update vendor/new-name:^X.Y
+composer update vendor/new-name
+```
+
 ## 3. Merge, then let CI settle
 
 Merge the change, then wait until every workflow run on the merge commit
