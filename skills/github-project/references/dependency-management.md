@@ -1055,6 +1055,14 @@ gh api "repos/OWNER/REPO/commits?per_page=40" \
 3. **Exempt bots from DCO**, not from signatures. A reusable DCO check with a bot-login allowlist (`dependabot[bot],renovate[bot],github-actions[bot]`) lets bot PRs pass while still requiring humans to `git commit -s`. (Bots stay unsigned-off but are allowlisted; they are *signed* via step 1.)
 4. **Enforce.** `required_signatures` via classic protection `POST repos/OWNER/REPO/branches/main/protection/required_signatures`, or — on repos with **no classic protection** (rulesets only) — a ruleset rule `{"type":"required_signatures"}`. Add the DCO check as a required context the same way (classic `required_status_checks` or a `required_status_checks` ruleset rule).
 
+5. **Tell outside contributors, in the same change.** The rule blocks their pull requests like those of the bots, and nothing says so until the merge. A `CONTRIBUTING.md` that asks only for a sign-off (`-s`) sends them there: in [ofelia#1086](https://github.com/lufox-digital/ofelia/pull/1086), a reviewed fix with green checks waited for a signature that no document had named. A maintainer cannot add the signature without rewriting the contributor's commit. The section in `CONTRIBUTING.md` needs:
+   - that every commit must be **Verified**, and that the `Signed-off-by` line is no signature;
+   - the setup with an SSH key: `gpg.format ssh`, `user.signingkey`, `commit.gpgsign true`, the public key added to the GitHub account as a **Signing Key** (an authentication key does not count), and a commit address that is verified there;
+   - the repair of an existing branch: once `git remote add upstream <url of the original repository>`, then `git fetch upstream && git rebase --force-rebase -S upstream/main`, then `git push --force-with-lease`, with the warning that this rebase removes merge commits and the changes made in them;
+   - `-S` in every other command of the file that creates or amends commits. Without `commit.gpgsign`, `git commit --amend --signoff` removes the signature of a signed commit.
+
+   Finished example: [the section in ofelia](https://github.com/lufox-digital/ofelia/blob/main/CONTRIBUTING.md#signed-commits).
+
 Note the classic `PATCH …/required_status_checks` **404s** ("Required status checks not enabled") when that component isn't already configured — add the check via a ruleset instead, which works regardless of classic protection.
 ## Cross-repo release race: dependent PR CI resolves composer too early
 
