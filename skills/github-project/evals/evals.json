@@ -812,7 +812,7 @@
       },
       {
         "type": "content",
-        "pattern": "rebase(?=[^\\n]*(--force-rebase|--no-ff|--exec))(?=[^\\n]*(-S\\b|--gpg-sign))"
+        "pattern": "rebase.{0,60}(--force-rebase|--no-ff).{0,40} (-S|--gpg-sign)|rebase.{0,60} (-S|--gpg-sign).{0,40}(--force-rebase|--no-ff)|--exec.{0,40}--amend.{0,40} -S"
       }
     ],
     "samples": {
