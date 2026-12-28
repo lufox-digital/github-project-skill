@@ -47,7 +47,7 @@ Two things the gate must not skip:
 
 This covers a file released from its own source repository. Template-managed files follow the [template sweep](#template-drift-resolution-pattern), because their drift check compares with the template. The manifest does not show whether the file itself is right, so the first two rows of the approved manifest are pilots of different types (say, a TYPO3 extension and a skill repository):
 
-1. Open both pilot PRs and get a submitted review of each current head, by a bot or, when none comes, the author's own documented review. A finished check, a quota or error notice and an auto-approval are not reviews.
+1. Open both pilot PRs and post your own documented review of each current head. A bot review comes on top and does not replace it. A finished check, a quota or error notice and an auto-approval are not reviews.
 2. Check each finding against the source file; a CI failure that the file causes in one repository type counts as confirmed. On a confirmed finding, stop: fix the source, release it once, show the manifest with the new version for approval again, and restart at step 1.
 3. Continue with the other rows when CI is green in both pilots and no confirmed finding is open.
 
@@ -186,7 +186,7 @@ still on the vulnerable version, and that the fork is never built or deployed.
 
 ## Parallel PR Rebasing
 
-For N PRs that need rebasing on their default branches, dispatch parallel subagents — one per PR — with failure isolation.
+For N PRs that need rebasing on their default branches, dispatch subagents — one per PR, at most three at a time — with failure isolation.
 
 ```bash
 # 1. Enumerate open PRs needing rebase
@@ -196,7 +196,7 @@ gh pr list --state open --json number,headRefName,baseRefName,mergeStateStatus \
 
 ### Parallel-agent prompt skeleton
 
-For each PR, spawn a subagent with this task (run them in one message for concurrency):
+For each PR, spawn a subagent with this task. Start three in one message, and the next one when one of them reports:
 
 ```
 PR #<NUM> on <owner/repo>:
@@ -612,7 +612,7 @@ Some consumers accept only a private repository — the Claude organization mark
 | Anti-pattern | Consequence | Fix |
 |--------------|-------------|-----|
 | Tag pushed before version-bump PR merged | Release workflow runs on old version | Enforce order in supervisor prompt |
-| Sequential (not parallel) processing of independent repos | Hours wasted; user interrupts | Dispatch as parallel subagents (not for bulk writes, see Bulk Label Writes) |
+| Sequential (not parallel) processing of independent repos | Hours wasted; user interrupts | Dispatch as subagents, at most three at a time (not for bulk writes, see Bulk Label Writes) |
 | "Should work now, try it" without per-repo verification | One failure poisons the batch | Collect results in a table, verify each |
 | Shared branch name across repos (e.g. `bump-version`) | PR searches return wrong repo | Include repo name in branch: `bump-<repo>-v1.2.4` |
 | Squash-merging version-bump PRs when repo uses atomic commits | Lost signatures, CI confusion | Respect repo merge policy per `git-workflow` |
