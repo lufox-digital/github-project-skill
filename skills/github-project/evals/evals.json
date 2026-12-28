@@ -793,5 +793,33 @@
         "Set dependencyDashboardApproval: true and automerge: false for the php dependency, so each update waits on the dependency dashboard until someone ticks it."
       ]
     }
+  },
+  {
+    "name": "required_signatures_outside_contributors",
+    "prompt": "We are about to switch on the required_signatures rule for main of our public repository. Renovate already signs. Which change for outside contributors belongs into the same step, and what must it say?",
+    "assertions": [
+      {
+        "type": "content",
+        "pattern": "CONTRIBUTING"
+      },
+      {
+        "type": "content",
+        "pattern": "(Signing Key|signing key|user\\.signingkey)"
+      },
+      {
+        "type": "content",
+        "pattern": "(Signed-off-by|sign-off)[^.]{0,80}(no|not)[^.]{0,20}signature|(no|not)[^.]{0,20}signature[^.]{0,80}(Signed-off-by|sign-off)"
+      },
+      {
+        "type": "content",
+        "pattern": "rebase[^\\n]{0,40}-S|--force-rebase"
+      }
+    ],
+    "samples": {
+      "passing": "CONTRIBUTING.md has to name the rule: every commit must be Verified, and the Signed-off-by line is no signature. It gives the setup with an SSH key (gpg.format ssh, user.signingkey, the key added to GitHub as a Signing Key) and the repair of an existing branch: git rebase --force-rebase -S upstream/main, then a push with --force-with-lease.",
+      "failing": [
+        "Nothing. GitHub tells contributors at the merge that a signature is missing."
+      ]
+    }
   }
 ]
