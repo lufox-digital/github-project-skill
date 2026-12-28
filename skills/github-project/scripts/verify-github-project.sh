@@ -175,6 +175,17 @@ fi
 header "Auto-merge Workflow"
 # ─────────────────────────────────────────────────────────────────
 
+# workflow_uses <flag> — true when a workflow file contains the flag. A file
+# that reads the method from the repository settings is left out: it holds all
+# three flags and uses the one that the settings allow.
+workflow_uses() {
+    local file
+    while IFS= read -r file; do
+        if grep -q -- "$1" "$file"; then return 0; fi
+    done < <(grep -rL "allow_merge_commit" .github/workflows/ 2>/dev/null)
+    return 1
+}
+
 if [ -d ".github/workflows" ]; then
     # Check for auto-merge workflow
     if grep -rl "pull_request_target" .github/workflows/ > /dev/null 2>&1; then
@@ -188,11 +199,14 @@ if [ -d ".github/workflows" ]; then
 
             # Check for merge method compatibility
             WORKFLOW_MERGE_METHOD=""
-            if grep -rq "\-\-squash" .github/workflows/ 2>/dev/null; then
+            if grep -rq "allow_merge_commit" .github/workflows/ 2>/dev/null; then
+                info "Auto-merge workflow reads the merge method from the repository settings"
+            fi
+            if workflow_uses "--squash"; then
                 WORKFLOW_MERGE_METHOD="squash"
-            elif grep -rq "\-\-rebase" .github/workflows/ 2>/dev/null; then
+            elif workflow_uses "--rebase"; then
                 WORKFLOW_MERGE_METHOD="rebase"
-            elif grep -rq "\-\-merge" .github/workflows/ 2>/dev/null; then
+            elif workflow_uses "--merge"; then
                 WORKFLOW_MERGE_METHOD="merge"
             fi
 
