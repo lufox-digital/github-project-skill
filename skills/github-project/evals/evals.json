@@ -812,13 +812,15 @@
       },
       {
         "type": "content",
-        "pattern": "rebase[^\\n]{0,40}-S|--force-rebase"
+        "pattern": "rebase(?=[^\\n]*(--force-rebase|--no-ff|--exec))(?=[^\\n]*(-S\\b|--gpg-sign))"
       }
     ],
     "samples": {
       "passing": "CONTRIBUTING.md has to name the rule: every commit must be Verified, and the Signed-off-by line is no signature. It gives the setup with an SSH key (gpg.format ssh, user.signingkey, the key added to GitHub as a Signing Key) and the repair of an existing branch: git rebase --force-rebase -S upstream/main, then a push with --force-with-lease.",
       "failing": [
-        "Nothing. GitHub tells contributors at the merge that a signature is missing."
+        "Nothing. GitHub tells contributors at the merge that a signature is missing.",
+        "CONTRIBUTING.md has to name the rule: every commit must be Verified, and the Signed-off-by line is no signature. It gives the setup with an SSH key (gpg.format ssh, user.signingkey, the key added to GitHub as a Signing Key) and the repair of an existing branch: git rebase -S upstream/main, then a push with --force-with-lease.",
+        "CONTRIBUTING.md has to name the rule: every commit must be Verified, and the Signed-off-by line is no signature. It gives the setup with an SSH key (gpg.format ssh, user.signingkey, the key added to GitHub as a Signing Key) and the repair of an existing branch: git rebase --force-rebase upstream/main, then a push with --force-with-lease."
       ]
     }
   }
