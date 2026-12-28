@@ -3,7 +3,7 @@
 # Use this template when: Repository has no branch protection rules
 # Note: --auto flag requires branch protection; this template uses direct merge
 # Note: PRs that modify workflow files require manual merge (GITHUB_TOKEN limitation)
-# Merge strategy is auto-detected from repo settings (squash > merge > rebase).
+# Merge strategy is auto-detected from repo settings (merge > rebase > squash).
 name: Auto-merge dependency PRs
 
 on:
@@ -101,11 +101,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Detect allowed merge strategy
-          # Prefer squash (works with signed commit requirements, clean for single-commit PRs)
-          # then merge (also works with signed commits), then rebase (cannot be auto-signed)
+          # Prefer the merge commit: it keeps the reviewed commits with their signatures.
+          # GitHub cannot sign a rebase merge, and squash replaces the commits by a new one.
           STRATEGY=$(gh api "repos/${{ github.repository }}" --jq '
-            if .allow_squash_merge then "--squash"
-            elif .allow_merge_commit then "--merge"
+            if .allow_merge_commit then "--merge"
             elif .allow_rebase_merge then "--rebase"
             else "--squash" end')
           echo "Using merge strategy: $STRATEGY"

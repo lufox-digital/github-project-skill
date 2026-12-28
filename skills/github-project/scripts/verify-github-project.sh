@@ -231,7 +231,7 @@ if command -v gh &> /dev/null && [ -n "$REPO_SLUG" ]; then
                         pass "Workflow merge method (squash) is allowed by repo settings"
                     else
                         fail "MISMATCH: Workflow uses --squash but repo has allow_squash_merge=false"
-                        info "Fix: Update workflow to use --rebase, or enable squash merge in repo settings"
+                        info "Fix: Update workflow to use --merge"
                     fi
                     ;;
                 rebase)
@@ -239,7 +239,7 @@ if command -v gh &> /dev/null && [ -n "$REPO_SLUG" ]; then
                         pass "Workflow merge method (rebase) is allowed by repo settings"
                     else
                         fail "MISMATCH: Workflow uses --rebase but repo has allow_rebase_merge=false"
-                        info "Fix: Enable rebase merge in repo settings"
+                        info "Fix: Update workflow to use --merge"
                     fi
                     ;;
                 merge)
@@ -247,7 +247,7 @@ if command -v gh &> /dev/null && [ -n "$REPO_SLUG" ]; then
                         pass "Workflow merge method (merge) is allowed by repo settings"
                     else
                         fail "MISMATCH: Workflow uses --merge but repo has allow_merge_commit=false"
-                        info "Fix: Update workflow to use --rebase, or enable merge commits in repo settings"
+                        info "Fix: Enable merge commits in repo settings"
                     fi
                     ;;
             esac

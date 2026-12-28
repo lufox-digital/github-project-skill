@@ -208,7 +208,7 @@ Remove the exemption once the upstream fix is released.
 When merging PRs across many repos:
 
 - **Check allowed merge methods** — repos may only allow rebase, squash, or merge commits. Use `gh api repos/OWNER/REPO --jq '{allow_merge: .allow_merge_commit, allow_rebase: .allow_rebase_merge, allow_squash: .allow_squash_merge}'`. Detection snippet + the rebase-merge-cannot-be-signed caveat are in [`auto-merge-guide.md`](./auto-merge-guide.md) → "Signed Commits and Merge Strategy Compatibility". Real-world heterogeneity to expect: across one Lufox fleet alone, some repos allow only rebase, some only merge commits, and some all three.
-- **`--admin` bypasses branch protection** — useful when `enforce_admins` is false and you're a repo admin
+- **Never use `--admin`** — it bypasses the required reviews and checks of the branch protection. A blocked PR in a batch is reported, not forced
 - **`dismiss_stale_reviews` clears approvals on force-push** — after rebasing, prior approvals are dismissed and any auto-approve workflow must re-run. This is expected behavior, not a bug. See [`auto-merge-guide.md`](./auto-merge-guide.md) → "Auto-Approve Race Condition with Copilot Reviewer" for the variant where auto-approve fires before Copilot finishes reviewing and the PR ends up `REVIEW_REQUIRED` blocked.
 
 ### `gh pr merge --delete-branch` fails with merge queues
@@ -228,8 +228,7 @@ fi
 # Auto-detect allowed merge strategy too — repos may not allow `--merge`.
 # See auto-merge-guide.md → "Signed Commits and Merge Strategy Compatibility".
 STRATEGY=$(gh api "repos/$REPO" --jq '
-  if .allow_squash_merge then "--squash"
-  elif .allow_merge_commit then "--merge"
+  if .allow_merge_commit then "--merge"
   elif .allow_rebase_merge then "--rebase"
   else "--squash" end')
 
@@ -256,9 +255,8 @@ Or, on default-branch direct pushes, HTTP 409 from the contents API itself when 
 
 **Workarounds (pick the one that matches your situation):**
 
-1. **`gh pr merge --admin`** — bypass branch protection on a per-merge basis. Requires `enforce_admins: false` AND admin role on the repo. Cleanest for solo-maintainer batch ops.
-2. **Push real local commits via SSH** instead of using the contents API. Slightly slower per repo, but the commits carry your signature and need no bypass. This is the safer default when the batch mixes signing-required and signing-optional repos — it works uniformly.
-3. **GitHub App with verified signing** — if the batch tool is something other people will run too, register a GitHub App with a verified signing identity and have it commit on your behalf. Heavier setup, but no per-repo admin bypass and no per-user keys.
+1. **Push real local commits via SSH** instead of using the contents API. Slightly slower per repo, but the commits carry your signature and need no bypass. This is the safer default when the batch mixes signing-required and signing-optional repos — it works uniformly.
+2. **GitHub App with verified signing** — if the batch tool is something other people will run too, register a GitHub App with a verified signing identity and have it commit on your behalf. Heavier setup, but no per-repo admin bypass and no per-user keys.
 
 See also [`multi-repo-operations.md`](./multi-repo-operations.md) → "Contents API vs branch protection" for the related HTTP 409 angle (PR-required / merge-queue-required repos rejecting contents API pushes regardless of signing).
 

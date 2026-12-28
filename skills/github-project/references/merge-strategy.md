@@ -14,7 +14,7 @@ GitHub's branch protection offers two relevant settings that conflict:
 | `required_signatures` | All commits on protected branch must be signed |
 | `required_linear_history` | Only squash or rebase merges allowed (no merge commits) |
 
-**The conflict:** GitHub cannot sign commits during squash or rebase merge operations. When `required_linear_history` is enabled, GitHub rewrites commits server-side, but cannot sign them with your GPG/SSH key.
+**The conflict:** `required_linear_history` forbids the merge commit. What is left breaks the signatures of the reviewed commits: in a rebase merge GitHub rewrites them and cannot sign the result, and a squash merge replaces them by one commit that GitHub signs.
 
 ## The Solution
 
@@ -35,18 +35,18 @@ Configure via API:
 
 ```bash
 gh api repos/{owner}/{repo} -X PATCH \
-  -f allow_merge_commit=true \
-  -f allow_rebase_merge=true \
-  -f allow_squash_merge=false
+  -F allow_merge_commit=true \
+  -F allow_rebase_merge=false \
+  -F allow_squash_merge=false
 ```
 
 | Setting | Value | Reason |
 |---------|-------|--------|
 | `allow_merge_commit` | `true` | Required for signed commits workflow |
-| `allow_rebase_merge` | `true` | GitHub requires at least one of squash/rebase |
+| `allow_rebase_merge` | `false` | GitHub cannot sign the commits it rewrites; rebase the branch locally before the merge |
 | `allow_squash_merge` | `false` | Destroys individual commit history and signatures |
 
-**Note:** GitHub requires at least one of `allow_squash_merge` or `allow_rebase_merge` to be true. Keep `allow_rebase_merge` enabled but don't use it for PRs requiring signatures.
+**Note:** GitHub needs one of the three methods, and the merge commit alone is enough. Four repositories of this organisation were read on 2026-12-28 (`gh api repos/OWNER/REPO`): each has the merge commit on, squash and rebase off.
 
 ## Branch Protection Settings
 
@@ -109,13 +109,13 @@ gh pr merge <number> --merge
 
 ## Auto-Merge Configuration
 
-Auto-merge works with signed commits **only when using merge commit strategy**.
+Auto-merge keeps the signatures of the reviewed commits **only with the merge commit strategy**.
 
-| Strategy | Compatible | Reason |
+| Strategy | Keeps the reviewed signatures | Reason |
 |----------|------------|--------|
 | Merge commit | ✅ | GitHub signs merge commit with its key |
 | Rebase | ❌ | GitHub cannot sign rewritten commits |
-| Squash | ❌ | GitHub cannot sign squashed commit |
+| Squash | ❌ | One commit signed by GitHub replaces the signed commits of the pull request |
 
 When configuring auto-merge workflows, ensure they use `--merge`:
 
@@ -465,7 +465,7 @@ curl -fsS "https://sonarcloud.io/api/project_analyses/search?project=$P&branch=m
 
 **Fix:**
 ```bash
-gh api repos/{owner}/{repo} -X PATCH -f allow_merge_commit=true
+gh api repos/{owner}/{repo} -X PATCH -F allow_merge_commit=true
 ```
 
 ### "Base branch requires signed commits. Rebase merges cannot be automatically signed"
@@ -595,19 +595,16 @@ gh api graphql -f query='query($owner:String!,$repo:String!,$branch:String!){
 gh run list --repo OWNER/REPO --event merge_group -L 5   # any build for this PR?
 ```
 
-If there is no entry and no `merge_group` run after the required checks have passed, an admin merge with the queue's configured method (preserves signatures with `--merge`) is possible **only when the ruleset that holds the `merge_queue` rule lists you as a bypass actor**. A ruleset is bypassed only by the actors on its bypass list; being a repository admin is not enough. Read it first:
+If there is no entry and no `merge_group` run after the required checks have passed, arm auto-merge again:
 
 ```bash
-gh api "repos/OWNER/REPO/rulesets/<id>" --jq '{name, bypass_actors, current_user_can_bypass}'
+gh pr merge <PR> --repo OWNER/REPO --disable-auto
+gh pr merge <PR> --repo OWNER/REPO --auto
 ```
 
-The org-standard queue has `bypass_actors: []` (ruleset `t3x-baseline` in netresearch/t3x-nr-vault, and the ruleset `init-branch-protection.sh --merge-queue` creates). There `current_user_can_bypass` reads `never` even for an org admin, so `--admin` does not get past the queue. What is left is to arm auto-merge again (`gh pr merge <PR> --disable-auto`, then `gh pr merge <PR> --auto`); whether that clears this failure mode has not been measured. Where the answer is `always` or `pull_requests_only`:
+Whether that clears this failure mode has not been measured. When the pull request still has no entry, report it to the owner of the repository with the output of both commands from the diagnosis.
 
-```bash
-gh pr merge <PR> --repo OWNER/REPO --merge --admin
-```
-
-> **Scope of this escape hatch:** only in repos whose governance is ours, only for this stuck-queue failure mode, and only with the operator's explicit go for that PR. `--admin` bypasses required reviews and status checks wholesale — on upstream/community repos (or to merge your own unreviewed PR anywhere) it is never appropriate, no matter how trivial the fix or how red the main branch. Holding admin permission is a trust grant, not a merge mandate.
+**Never merge past the queue with `--admin`.** It bypasses the required reviews and status checks as a whole. Holding admin permission is a trust grant, not a merge mandate. It does not work on the org-standard queue either: that ruleset has `bypass_actors: []`, and `current_user_can_bypass` reads `never` even for an org admin.
 
 ### A bulk operation of your own can eject queue entries
 
@@ -631,7 +628,7 @@ gh api "repos/$R/actions/runs?event=merge_group&per_page=20" \
 
 **The ordering rule:** let the backlog drain before enqueueing into a merge-queue repo. Re-enqueueing into the same congestion restarts the entry's checks and buys another ejection. Where a batch touches both plain and merge-queue repos, merge the plain ones first and hold the queued ones until the org's job backlog is near zero — measure it per [`ci-runner-capacity.md`](ci-runner-capacity.md), at the **job** level.
 
-Do not reach for `--admin` here. The escape hatch above is for a queue that never builds; this queue built, passed, and ran out of clock. Waiting is the fix.
+Do not reach for `--admin` here either. This queue built, passed, and ran out of clock. Waiting is the fix.
 
 **Durations sampled inside your own fan-out are not a baseline.** The congestion inflates every run measured while it lasts, so a "CI is too slow" or "this timeout was never realistic" conclusion drawn from those runs describes your campaign, not the pipeline. Split each job's interval into `started_at - created_at` (an observed wait, not a measured executor queue — see [`ci-runner-capacity.md`](ci-runner-capacity.md)) and `completed_at - started_at` (execution). When the wait dominates, take the execution time from runs created before the campaign started; the timeout must cover that plus whatever queue wait the entry will meet, so either drain the backlog first (the ordering rule above) or add the wait you measured. Measured on one repository during a 55-PR wave: queue runs of 8 to 24 minutes, against a longest job of 2.1 minutes and a run outside the wave that finished in 2 min 19 s.
 
@@ -664,10 +661,6 @@ the PR reaches the front:
 ```bash
 gh pr merge <PR> --repo OWNER/REPO --auto     # enqueues when the gate passes
 ```
-
-(The explicit-strategy form is still correct for `--admin` bypass merges, which
-run outside the queue — as in the enqueue-failure fallback above, and only for
-a bypass actor of the queue's ruleset.)
 
 ### Batch review-fix commits before pushing — each push re-runs the full PR CI
 

@@ -208,7 +208,7 @@ gh api repos/{owner}/{repo} --jq '.default_branch'
 gh repo edit --enable-merge-commit --disable-rebase-merge --disable-squash-merge --delete-branch-on-merge
 ```
 
-**Note:** If you prefer rebase merging for linear history, use `--enable-rebase-merge --disable-merge-commit` instead. Ensure consistency with any GitHub Rulesets (see [Rulesets Configuration](#github-rulesets-configuration)).
+**Note:** Rebase the branch before the merge when you want a readable history. The merge commit keeps the reviewed commits with their signatures, a rebase merge does not. Ensure consistency with any GitHub Rulesets (see [Rulesets Configuration](#github-rulesets-configuration)).
 
 ### Repository Settings
 
@@ -430,7 +430,7 @@ To configure automatic merging of dependency updates:
 |--------------------------|----------|--------------|
 | Merge queue enabled | `auto-merge-queue.yml.template` | GraphQL `enqueuePullRequest` |
 | Branch protection (no queue) | `auto-merge.yml.template` | `gh pr merge --auto` |
-| No branch protection | `auto-merge-direct.yml.template` | `gh pr merge --rebase` (direct) |
+| No branch protection | `auto-merge-direct.yml.template` | `gh pr merge` with the method that the repository allows, merge commit first (direct) |
 
 ### Merge Queue Auto-Merge Setup
 
@@ -486,7 +486,7 @@ For repositories without branch protection rules, the `--auto` flag fails with "
   env:
     PR_URL: ${{ github.event.pull_request.html_url }}
     GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  run: gh pr merge --rebase "$PR_URL"
+  run: gh pr merge --merge "$PR_URL"
 ```
 
 ### Troubleshooting: Auto-Merge Failures
@@ -514,9 +514,9 @@ gh api repos/{owner}/{repo} --jq '{
 
 **Step 3: Fix merge method alignment**
 
-Either update workflow to match repo settings (`gh pr merge --rebase`) or update repo:
+Update the workflow to `gh pr merge --merge`, and allow merge commits in the repository:
 ```bash
-gh api repos/{owner}/{repo} --method PATCH -f allow_rebase_merge=true
+gh api repos/{owner}/{repo} --method PATCH -F allow_merge_commit=true
 ```
 
 **Step 4: Validate required status checks**
@@ -677,7 +677,7 @@ gh issue edit 123 --add-label "priority: high"
 gh pr list
 gh pr create
 gh pr review --approve
-gh pr merge --squash
+gh pr merge --merge
 
 # Releases
 gh release create v1.0.0 --generate-notes

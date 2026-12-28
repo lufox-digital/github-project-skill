@@ -165,7 +165,7 @@ For signed commits workflow (rebase locally + merge commit):
 | Repository Setting | Value | Why |
 |--------------------|-------|-----|
 | `allow_merge_commit` | **true** | Preserves signatures on feature branch commits |
-| `allow_rebase_merge` | true | GitHub requires at least one of squash/rebase |
+| `allow_rebase_merge` | false | GitHub cannot sign the commits it rewrites; rebase the branch locally |
 | `allow_squash_merge` | false | Destroys individual commit signatures |
 
 | Branch Protection | Value | Why |
@@ -191,7 +191,7 @@ gh pr merge <number> --merge
 |----------------|-----------------------------------|
 | Merge commit | Yes - GitHub signs the merge commit |
 | Rebase merge | No - GitHub cannot sign rewritten commits |
-| Squash merge | No - GitHub cannot sign squashed commit |
+| Squash merge | Only when every commit of the PR is signed; GitHub then signs the one squashed commit, and the signatures of the PR are lost |
 
 **Important:** When enabling auto-merge, select "Create a merge commit" strategy.
 
