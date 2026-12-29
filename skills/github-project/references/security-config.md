@@ -65,10 +65,13 @@ If a workflow only reads code, just `contents: read` is enough. Add other read s
 
 **Recommended replacement:** `actions/attest-build-provenance` (v4.1.0+), fully SHA-pinnable. For SLSA Build Level 3, host the build workflow as a **reusable workflow in the org `.github` repo** (e.g., `org/.github/.github/workflows/build-go-attest.yml`). This provides true L3 isolation — callers cannot modify the build process.
 
-Verification uses `gh attestation verify` instead of `slsa-verifier`:
+Verification uses `gh attestation verify` instead of `slsa-verifier`. With a reusable workflow in the org `.github` repo, that workflow is the signer, so name it. `--repo` alone accepts only a signer from the same repository and rejects a genuine file with exit 1:
 ```bash
-gh attestation verify binary-name --repo OWNER/REPO
+gh attestation verify binary-name --repo OWNER/REPO \
+  --signer-workflow ORG/.github/.github/workflows/FILE.yml   # the workflow that your release job calls
 ```
+
+Leave `--signer-workflow` out only when a workflow of OWNER/REPO itself runs `actions/attest-build-provenance`. To look up the signer of a published file without a download, use the section "Verification" under "Approach 1" in `references/slsa-provenance.md` of the enterprise-readiness skill.
 
 > **Immutable releases and tags:** GitHub releases are immutable. Once a release is published and deleted, the `tag_name` is permanently locked -- you cannot create a new release on the same tag. Signed tags are cryptographic commitments and must never be deleted or recreated. If a release has issues, bump the version and create a new tag.
 

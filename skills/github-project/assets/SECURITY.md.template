@@ -41,12 +41,15 @@ This project implements:
 ### Verifying Releases
 
 #### Using GitHub Attestations (Recommended)
+<!-- Template: SIGNER_WORKFLOW is the workflow that runs the attestation, as OWNER/REPO/.github/workflows/FILE. For a shared workflow, OWNER/REPO is the repository of that workflow, for example ORG/.github/.github/workflows/release-source-archive.yml. Remove this comment. -->
 ```bash
 # Download release archive
 gh release download v1.0.0 --pattern '*.tar.gz'
 
-# Verify provenance via GitHub's built-in attestation
-gh attestation verify {{BINARY}}.tar.gz --repo {{ORG}}/{{REPO}}
+# Verify provenance via GitHub's built-in attestation. --signer-workflow names
+# the workflow that signs our releases.
+gh attestation verify {{BINARY}}.tar.gz --repo {{ORG}}/{{REPO}} \
+  --signer-workflow {{SIGNER_WORKFLOW}}
 ```
 
 #### Using slsa-verifier (Legacy)
