@@ -47,9 +47,9 @@ Two things the gate must not skip:
 
 This covers a file released from its own source repository. Template-managed files follow the [template sweep](#template-drift-resolution-pattern), because their drift check compares with the template. The manifest does not show whether the file itself is right, so the first two rows of the approved manifest are pilots of different types (say, a TYPO3 extension and a skill repository):
 
-1. Open both pilot PRs and post your own documented review of each current head. A bot review comes on top and does not replace it. A finished check, a quota or error notice and an auto-approval are not reviews.
+1. Open both pilot PRs and post your own documented review of each current head, with the head SHA in it. A bot review comes on top and does not replace it. A finished check, a quota or error notice and an auto-approval are not reviews.
 2. Check each finding against the source file; a CI failure that the file causes in one repository type counts as confirmed. On a confirmed finding, stop: fix the source, release it once, show the manifest with the new version for approval again, and restart at step 1.
-3. Continue with the other rows when CI is green in both pilots and no confirmed finding is open.
+3. Continue with the other rows when CI is green in both pilots, no confirmed finding is open, and each head is still the one that you reviewed. Review a newer head again first.
 
 **Measured:** agent-harness v1.11.0 sent `verify-harness.sh` to 40 GitHub repositories. 37 of the 40 PRs were opened after a defect from the first reviews had been filed ([agent-harness-skill#132](https://github.com/lufox-digital/agent-harness-skill/issues/132)); all 40 repositories got a second PR with the fix in v1.11.2.
 
