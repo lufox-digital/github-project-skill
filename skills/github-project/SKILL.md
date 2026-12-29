@@ -18,6 +18,7 @@ allowed-tools: Bash(gh:*) Bash(git:*) Bash(grep:*) Read Write
 
 - **Post `gh repo create` + push, before first PR** — REQUIRED: `scripts/init-branch-protection.sh OWNER/REPO`
 - **First issue/PR into a foreign repo** — `references/upstream-contributions.md` BEFORE filing
+- **Found a defect in your own repository** — read its open issues and PRs first (`references/upstream-contributions.md`)
 - Adding a workflow job — pitfall #6
 - PR won't merge / threads
 - Auto-merge fails (Dependabot/Renovate)

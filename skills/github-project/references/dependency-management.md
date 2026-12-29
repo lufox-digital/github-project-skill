@@ -27,9 +27,8 @@ Dependabot's update job runs on the ecosystems configured, whether or not the ma
 
 ```bash
 # Latest Dependabot run conclusions
-gh api "repos/OWNER/REPO/actions/runs?per_page=10" --jq '
-  [.workflow_runs[] | select(.name == "Dependabot Updates" or .name == "Dependabot")
-    | {conclusion, created_at, html_url}]'
+gh run list --repo OWNER/REPO --workflow "Dependabot Updates" --limit 10 \
+  --json name,conclusion,createdAt,url
 
 # Open the failing run's log to find the specific ecosystem:
 gh run view <RUN_ID> --repo OWNER/REPO --log-failed |
@@ -548,6 +547,16 @@ Raising the toolchain (PHPStan, Rector, PHPUnit) and the language floor is half 
 git ls-remote --heads origin 'renovate/*'    # the remote's branches, not stale local refs
 gh pr list --author app/renovate --state open --json number,title,headRefName
 ```
+
+After you merge a change to `dependabot.yml`, look at the runs that the merge starts again (*Ecosystem Hygiene* above shows the command). A broken entry fails only there.
+
+### A stale dependency can be a defect of the bot
+
+Renovate, a sync job or a scheduled workflow exists to prevent a stale state. When you find one, first name the automation, find out why it did not act, and correct that. Its next run then makes the change, and this run proves the correction. Correct the state by hand only when it cannot wait for that run, for example for a critical advisory. When you write an issue about it, the expected behaviour names the automation.
+
+### A defect in a third-party package blocks you
+
+Solve it in your own repository first: a Composer patch, a dependency set of its own for the tests, or a patch script in the build. Open an issue or a pull request in the other project only when the user agreed to that one case.
 
 ### Auto-merge Configuration (Recommended)
 
@@ -1084,6 +1093,16 @@ gh api --paginate "orgs/ORG/dependabot/alerts?state=open&package=certifi&per_pag
 ## Merging the workflow-file bot PRs that auto-merge skipped
 
 The "GITHUB_TOKEN Cannot Modify Workflow Files" section above explains why auto-merge skips these PRs. To land them by hand: clone and merge locally — SSH (`git clone git@github.com:…`) is the reliable path in environments without a working credential helper (HTTPS works only when credentials are explicitly available). For repos with several workflow PRs, merge them one at a time — they typically touch the same files.
+
+## Package versions: ask the registry, never guess
+
+Before you suggest or update a dependency of any ecosystem, read its current version from the registry, or with a tool that does so. The version in your memory is old.
+
+```bash
+curl -s https://registry.npmjs.org/PACKAGE/latest | jq -r .version                # npm
+curl -s https://pypi.org/pypi/PACKAGE/json | jq -r .info.version                  # PyPI
+curl -s https://repo.packagist.org/p2/VENDOR/NAME.json | jq -r '[.packages[][].version | select(test("^v?[0-9.]+$"))][0]'   # Packagist, stable only
+```
 
 ## Updating GitHub Actions versions: fetch the latest from the API, never guess
 

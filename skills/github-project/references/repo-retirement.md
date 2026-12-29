@@ -10,6 +10,11 @@ default-branch rename, three rulesets and a template-sync PR were all done
 before the consumer count — 29 downloads in total, 0 per month, 0
 dependents — turned the task into an archive.)
 
+Before you upgrade one repository or migrate a fleet, measure two things for each
+one: who uses it, and what it adds to its base. An image, a package or a workflow
+that only wraps its base and adds nothing is not upgraded. Move its users to the base
+first, then retire it with the steps below.
+
 ## 1. Measure the consumers
 
 ```bash
