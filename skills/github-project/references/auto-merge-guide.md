@@ -558,24 +558,26 @@ Instead of hardcoding `--merge`, `--squash`, or `--rebase`, auto-detect from rep
 
 ```bash
 STRATEGY=$(gh api "repos/${{ github.repository }}" --jq '
-  if .allow_squash_merge then "--squash"
-  elif .allow_merge_commit then "--merge"
+  if .allow_merge_commit then "--merge"
   elif .allow_rebase_merge then "--rebase"
   else "--squash" end')
 gh pr merge --auto $STRATEGY "$PR_URL"
 ```
 
-**Priority order:** squash > merge > rebase. Squash is preferred because:
-1. Works with signed commit requirements (GitHub can sign squash merges)
-2. Clean history for single-commit dependency PRs
-3. Most universally compatible
+**Priority order:** merge > rebase > squash. The merge commit comes first because:
+1. It keeps the reviewed commits with their signatures, and GitHub signs the merge commit
+2. It works where the branch requires signed commits, a rebase merge does not
 
-### Enabling Squash Merge on Repos
+A branch that requires a linear history refuses a merge commit, and the settings of the repository do not show this rule. Whoever is responsible for the repository decides: take the rule off the branch, or switch merge commits off in the repository, and the selector then takes the next method.
 
-If a repo only allows rebase merges and requires signed commits, enable squash:
+Squash comes last: it replaces the reviewed commits by a new one. Where merge commits are off and the branch requires signed commits, `--rebase` fails with the message above. Allow merge commits in the repository then.
+
+### Enable merge commits on a repository
+
+If a repository of yours allows only rebase merges and requires signed commits, switch on merge commits:
 
 ```bash
-gh api repos/OWNER/REPO -X PATCH -f allow_squash_merge=true
+gh api repos/OWNER/REPO -X PATCH -F allow_merge_commit=true
 ```
 
 ## Workflow File Changes Cannot Be Auto-merged
@@ -704,10 +706,9 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           STRATEGY=$(gh api "repos/$REPO" --jq '
-            if .allow_squash_merge then "--squash"
-            elif .allow_merge_commit then "--merge"
+            if .allow_merge_commit then "--merge"
             elif .allow_rebase_merge then "--rebase"
-            else "--merge" end')
+            else "--squash" end')
           gh pr merge --auto "$STRATEGY" "$PR_URL"
 ```
 

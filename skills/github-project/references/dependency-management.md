@@ -618,7 +618,7 @@ A shared-preset exemption alone gives false confidence: it is silently overridde
 |--------------------------|------------------|----------------|
 | Merge queue enabled | GraphQL `enqueuePullRequest` | Adds PR to queue, queue handles merge |
 | Branch protection (no queue) | `gh pr merge --auto` | Enables auto-merge, GitHub merges when checks pass |
-| No branch protection | `gh pr merge --rebase` | Direct merge, no waiting |
+| No branch protection | `gh pr merge --merge` | Direct merge, no waiting |
 
 ### Renovate vs Dependabot Auto-merge
 
@@ -918,10 +918,10 @@ gh api repos/OWNER/REPO --jq '{merge: .allow_merge_commit, squash: .allow_squash
 
 **Solution:** Update the workflow's merge command to match:
 ```yaml
-# Use the method that matches repo settings:
+# The first line whose method the repository allows, in this order:
 run: gh pr merge --auto --merge "$PR_URL"   # if allow_merge_commit: true
-run: gh pr merge --auto --squash "$PR_URL"  # if allow_squash_merge: true
 run: gh pr merge --auto --rebase "$PR_URL"  # if allow_rebase_merge: true
+run: gh pr merge --auto --squash "$PR_URL"  # if only allow_squash_merge: true
 ```
 
 ### Bot Detection Needs the Author AND the Actor
@@ -1000,7 +1000,7 @@ Do not skip the scan for bot PRs: a dependency update can carry a secret like an
 
 - name: Merge PR
   if: steps.check-workflows.outputs.modifies_workflows != 'true'
-  run: gh pr merge --rebase "$PR_URL"
+  run: gh pr merge --merge "$PR_URL"
 ```
 
 PRs modifying workflow files require manual merge by a repository admin.

@@ -195,6 +195,29 @@ expect_line "an explicit allow_merge_commit false is a failure" "✗ Merge commi
 expect_line "an explicit allow_squash_merge false passes" "✓ Squash merge disabled"
 expect_no_line "an explicit false is not read as true" "Squash merge enabled"
 
+echo "workflow that reads the merge method from the repository settings"
+
+gitrepo "$WORK/git-detect" main
+git -C "$WORK/git-detect" remote add origin https://github.com/acme/widget.git
+cp "$ROOT/skills/github-project/assets/auto-merge.yml.template" "$WORK/git-detect/.github/workflows/auto-merge.yml"
+settings_stub '{"default_branch":"main","allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false,"delete_branch_on_merge":true}'
+PATH="$WORK/bin-settings:$PATH" run "$WORK/git-detect"
+expect_line "a detected merge method is reported as such" "Auto-merge workflow reads the merge method from the repository settings"
+expect_no_line "a fallback flag of the template is no mismatch" "MISMATCH"
+
+printf 'jobs:\n  merge:\n    steps:\n      - run: gh pr merge --auto --squash\n' > "$WORK/git-detect/.github/workflows/other.yml"
+PATH="$WORK/bin-settings:$PATH" run "$WORK/git-detect"
+expect_line "a hard flag in a second workflow is still a mismatch" "MISMATCH: Workflow uses --squash"
+rm "$WORK/git-detect/.github/workflows/other.yml"
+
+printf '      - run: gh pr merge --auto --squash\n' >> "$WORK/git-detect/.github/workflows/auto-merge.yml"
+PATH="$WORK/bin-settings:$PATH" run "$WORK/git-detect"
+expect_line "a hard flag beside a selector in one file is a mismatch" "MISMATCH: Workflow uses --squash"
+
+printf 'jobs:\n  merge:\n    steps:\n      # gh pr merge --squash is not allowed here\n      - run: gh pr merge --auto --merge\n' > "$WORK/git-detect/.github/workflows/auto-merge.yml"
+PATH="$WORK/bin-settings:$PATH" run "$WORK/git-detect"
+expect_no_line "a flag in a comment is no mismatch" "MISMATCH"
+
 echo "github.com origin whose settings disable delete-branch-on-merge"
 
 settings_stub '{"default_branch":"main","allow_merge_commit":true,"allow_squash_merge":false,"allow_rebase_merge":false,"delete_branch_on_merge":false}'

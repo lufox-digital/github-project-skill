@@ -175,6 +175,15 @@ fi
 header "Auto-merge Workflow"
 # ─────────────────────────────────────────────────────────────────
 
+# workflow_uses <flag> — true when a workflow holds the flag. Comments and the
+# branches of a selector (`then "--merge"`, `else "--squash"`) are left out: a
+# selector holds all three flags and uses the one that the settings allow.
+workflow_uses() {
+    local lines
+    lines=$(grep -rhvE '^[[:space:]]*#|(then|else) "--(merge|rebase|squash)"' .github/workflows/ 2>/dev/null || true)
+    grep -q -- "$1" <<< "$lines"
+}
+
 if [ -d ".github/workflows" ]; then
     # Check for auto-merge workflow
     if grep -rl "pull_request_target" .github/workflows/ > /dev/null 2>&1; then
@@ -188,11 +197,14 @@ if [ -d ".github/workflows" ]; then
 
             # Check for merge method compatibility
             WORKFLOW_MERGE_METHOD=""
-            if grep -rq "\-\-squash" .github/workflows/ 2>/dev/null; then
+            if grep -rq "allow_merge_commit" .github/workflows/ 2>/dev/null; then
+                info "Auto-merge workflow reads the merge method from the repository settings"
+            fi
+            if workflow_uses "--squash"; then
                 WORKFLOW_MERGE_METHOD="squash"
-            elif grep -rq "\-\-rebase" .github/workflows/ 2>/dev/null; then
+            elif workflow_uses "--rebase"; then
                 WORKFLOW_MERGE_METHOD="rebase"
-            elif grep -rq "\-\-merge" .github/workflows/ 2>/dev/null; then
+            elif workflow_uses "--merge"; then
                 WORKFLOW_MERGE_METHOD="merge"
             fi
 
@@ -231,7 +243,7 @@ if command -v gh &> /dev/null && [ -n "$REPO_SLUG" ]; then
                         pass "Workflow merge method (squash) is allowed by repo settings"
                     else
                         fail "MISMATCH: Workflow uses --squash but repo has allow_squash_merge=false"
-                        info "Fix: Update workflow to use --rebase, or enable squash merge in repo settings"
+                        info "Fix: Update workflow to use --merge"
                     fi
                     ;;
                 rebase)
@@ -239,7 +251,7 @@ if command -v gh &> /dev/null && [ -n "$REPO_SLUG" ]; then
                         pass "Workflow merge method (rebase) is allowed by repo settings"
                     else
                         fail "MISMATCH: Workflow uses --rebase but repo has allow_rebase_merge=false"
-                        info "Fix: Enable rebase merge in repo settings"
+                        info "Fix: Update workflow to use --merge"
                     fi
                     ;;
                 merge)
@@ -247,7 +259,7 @@ if command -v gh &> /dev/null && [ -n "$REPO_SLUG" ]; then
                         pass "Workflow merge method (merge) is allowed by repo settings"
                     else
                         fail "MISMATCH: Workflow uses --merge but repo has allow_merge_commit=false"
-                        info "Fix: Update workflow to use --rebase, or enable merge commits in repo settings"
+                        info "Fix: Enable merge commits in repo settings"
                     fi
                     ;;
             esac
