@@ -24,6 +24,8 @@ gh pr list -R OWNER/REPO --state open      # the fix may already be in flight
 
 An empty keyword search is first a broken query, never evidence of absence.
 
+In your own repositories the same list comes first as soon as you find a defect, not only when you want to file one. It is often filed already, discussed or half solved. In GitLab: `glab api "projects/GROUP%2FPROJECT/issues?state=opened&per_page=100" --paginate`.
+
 **Read Discussions too, and do not read a bot-closed issue as a decision.** Where
 a project routes feature requests to Discussions, the issue tracker takes bug
 reports only and a bot closes everything else within the minute — `NOT_PLANNED`

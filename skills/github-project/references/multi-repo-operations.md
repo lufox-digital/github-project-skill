@@ -9,6 +9,12 @@ Batch and fleet-wide operations — releases, rebases, lint fixes, config rollou
 
 Batch ops amplify small mistakes linearly. A version-bump ordering bug that affects 1 repo is a nuisance; across 30 repos it's 30 broken release workflows. Before executing on more than 3 repos, produce a dry-run manifest and get explicit approval.
 
+### Measure the whole set before the first write
+
+The finding that started a request is a sample. Before the first write, count every repository that has it, with the widest query you can run: the whole organisation or the whole GitLab instance, not the repository in front of you. Report the number, because it can change the decision. A sentence such as "we never had X" is only as wide as its query. When the user doubts a number, widen the query first.
+
+**A pattern can miss variants**, for example markup that is split over two lines or carries an extra class. The count is then too low and looks just as plausible. So count a second time with a method that does not use the pattern, for example a parser or a much broader search. Read every item that only one of the two counts finds.
+
 ### Copying a template file across repos: gate on a purely additive diff
 
 Syncing a shared file (`checks.yml`, a lint config, a workflow) by writing the template over each consumer destroys repo-specific content **silently**. Nothing errors, nothing is reported, and the loss only surfaces when someone misses the thing that used to be there.
@@ -102,6 +108,8 @@ DEFAULT_BRANCH=$(gh api "repos/$REPO" --jq '.default_branch')
 ```
 
 Use `$DEFAULT_BRANCH` everywhere a script would otherwise hard-code `main`. Pushing to the wrong branch either silently creates a new branch or fails with a confusing rejection.
+
+An audit that only reads needs the same step. The ref that the CI builds can also differ from the default branch, so read the CI configuration too. Read that ref, and name it in the report.
 
 ### 2. Archived repos
 
@@ -606,6 +614,13 @@ Some consumers accept only a private repository — the Claude organization mark
 
   `matchRepositories` matches the repository Renovate is processing, not a dependency's source (`lib/util/package-rules/repositories.ts` compares it against the processed `repository`); an AI reviewer claiming otherwise is wrong. Close the bot pull requests already open in the copy, and turn off Dependabot security updates there (`DELETE /repos/<copy>/automated-security-fixes`).
 - **The first run replaces the copy's own history.** Move anything that exists only in the copy (a README section, a note) into the source first, and say in the pull request that the copy's own commits will be orphaned.
+
+## Editing Many Files by Script
+
+- Keep the indentation of each file: detect it, do not set one for all.
+- Build a search pattern from the explicit list of names that you want to change, not from a general form.
+- Pass `--repo` to every `gh` command that has the option, and `--head` to `gh pr create`. For `gh api`, write the repository into the path. No call then depends on the current directory.
+- Update the documents that describe the present state. A dated plan or a finished audit describes a past state: propose its deletion instead of editing it.
 
 ## Common Anti-Patterns
 
