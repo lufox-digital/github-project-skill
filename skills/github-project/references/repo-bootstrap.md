@@ -201,4 +201,4 @@ gh api repos/OWNER/REPO -X PATCH --input - <<'EOF'
 EOF
 ```
 
-> **Plan gate:** rulesets, Dependabot, and secret scanning are unavailable on **free-plan private** repos — the API returns 403 (you can't even `GET .../rulesets`). Public repos and paid plans (the Lufox org) get all of it. If a toggle 403s, check the repo's plan/visibility before debugging the call. More scripting quirks: [`security-config.md`](security-config.md) § GitHub Security API.
+> **Plan gate:** rulesets, branch protection and secret scanning are unavailable on **free-plan private** repos: rulesets and branch protection answer 403 (you can't even `GET .../rulesets`), secret-scanning alerts answer 404. Dependabot alerts and security updates work there. Public repos and paid plans get all of it. The `lufox-digital` organisation is on the Free plan (`gh api orgs/lufox-digital --jq .plan.name` returned `free` on 2026-12-28), so this holds for its private repos. If a toggle 403s, check the repo's plan/visibility before debugging the call. More scripting quirks: [`security-config.md`](security-config.md) § GitHub Security API.

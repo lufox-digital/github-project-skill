@@ -679,7 +679,7 @@ Endpoint quirks when scripting repo security settings, verified against the GitH
 - **"Enabled?" probe status is not uniformly 204.** `GET .../vulnerability-alerts` returns **204** when enabled, but `GET .../private-vulnerability-reporting` and `GET .../automated-security-fixes` return **200**. Test the **2xx range** (`200 <= status < 300`), not `== 204`, or the probe is wrong for half the endpoints.
 - **`secret_scanning_push_protection` is silently ignored unless `secret_scanning` is in the same PATCH.** Send both keys in the `security_and_analysis` body together.
 - **Grouped security updates, automatic dependency submission, and dependency graph have no per-repo REST API.** They exist only as org-level code-security configuration fields (`/orgs/{org}/code-security/configurations`) and in the UI. A `PATCH /repos security_and_analysis` with `dependency_graph_autosubmit_action` returns 200 but is silently ignored. For per-repo grouped security updates use `dependabot.yml` groups (see [`dependency-management.md`](dependency-management.md)).
-- **Free-plan private repos 403 on all ruleset / Dependabot / secret-scanning APIs** — you can't even `GET .../rulesets`. Public repos and paid plans (the Lufox org) are unaffected.
+- **Free-plan private repos answer 403 on the ruleset and branch-protection APIs** — you can't even `GET .../rulesets`. Secret-scanning alerts answer 404. Dependabot alerts and `automated-security-fixes` work (all read on 2026-12-28). Public repos and paid plans are unaffected. The `lufox-digital` organisation is on the Free plan, so its private repos are affected.
 
 ## SonarCloud: automatic analysis reads `.sonarcloud.properties`, not `sonar-project.properties`
 
