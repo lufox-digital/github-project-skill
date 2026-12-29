@@ -762,7 +762,13 @@ merged` and succeeds. The PR stays open, and nothing is red. Three more cases:
   passed and all checks are green, Renovate merges it on a later run if the update
   has `automerge` on. Where a repository's own configuration turns `automerge` off
   and sets no label, re-run the auto-merge run as described below. A PR labelled
-  `deps-no-automerge` is never merged by the workflow, so a person merges it; the
+  `deps-no-automerge` is never merged by the workflow, so a person merges it. After
+  the decision to merge, remove the label first
+  (`gh pr edit <n> --remove-label deps-no-automerge`): a job of `lufox-digital/.github`
+  takes every PR with this label, or with the older `deps-major`, out of the merge
+  queue again, whoever queued it. Do not set it while the PR waits in the queue. If
+  the merge fails, or the PR leaves the queue without a merge, set the label again:
+  without it, the workflow also merges a newer version that Renovate pushes later. The
   shared preset sets that label on every update it excludes, such as major versions
   and new image versions from registries like `ghcr.io`. A lock-file refresh for
   which Renovate finds no release date stays pending; merge it by hand.
