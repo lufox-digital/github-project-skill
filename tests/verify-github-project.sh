@@ -208,6 +208,15 @@ expect_no_line "a fallback flag of the template is no mismatch" "MISMATCH"
 printf 'jobs:\n  merge:\n    steps:\n      - run: gh pr merge --auto --squash\n' > "$WORK/git-detect/.github/workflows/other.yml"
 PATH="$WORK/bin-settings:$PATH" run "$WORK/git-detect"
 expect_line "a hard flag in a second workflow is still a mismatch" "MISMATCH: Workflow uses --squash"
+rm "$WORK/git-detect/.github/workflows/other.yml"
+
+printf '      - run: gh pr merge --auto --squash\n' >> "$WORK/git-detect/.github/workflows/auto-merge.yml"
+PATH="$WORK/bin-settings:$PATH" run "$WORK/git-detect"
+expect_line "a hard flag beside a selector in one file is a mismatch" "MISMATCH: Workflow uses --squash"
+
+printf 'jobs:\n  merge:\n    steps:\n      # gh pr merge --squash is not allowed here\n      - run: gh pr merge --auto --merge\n' > "$WORK/git-detect/.github/workflows/auto-merge.yml"
+PATH="$WORK/bin-settings:$PATH" run "$WORK/git-detect"
+expect_no_line "a flag in a comment is no mismatch" "MISMATCH"
 
 echo "github.com origin whose settings disable delete-branch-on-merge"
 

@@ -568,6 +568,8 @@ gh pr merge --auto $STRATEGY "$PR_URL"
 1. It keeps the reviewed commits with their signatures, and GitHub signs the merge commit
 2. It works where the branch requires signed commits, a rebase merge does not
 
+A branch that requires a linear history refuses a merge commit, and the settings of the repository do not show this rule. Whoever is responsible for the repository decides: take the rule off the branch, or switch merge commits off in the repository, and the selector then takes the next method.
+
 Squash comes last: it replaces the reviewed commits by a new one. Where merge commits are off and the branch requires signed commits, `--rebase` fails with the message above. Allow merge commits in the repository then.
 
 ### Enable merge commits on a repository

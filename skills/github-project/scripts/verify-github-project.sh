@@ -175,15 +175,13 @@ fi
 header "Auto-merge Workflow"
 # ─────────────────────────────────────────────────────────────────
 
-# workflow_uses <flag> — true when a workflow file contains the flag. A file
-# that reads the method from the repository settings is left out: it holds all
-# three flags and uses the one that the settings allow.
+# workflow_uses <flag> — true when a workflow holds the flag. Comments and the
+# branches of a selector (`then "--merge"`, `else "--squash"`) are left out: a
+# selector holds all three flags and uses the one that the settings allow.
 workflow_uses() {
-    local file
-    while IFS= read -r file; do
-        if grep -q -- "$1" "$file"; then return 0; fi
-    done < <(grep -rL "allow_merge_commit" .github/workflows/ 2>/dev/null)
-    return 1
+    local lines
+    lines=$(grep -rhvE '^[[:space:]]*#|(then|else) "--(merge|rebase|squash)"' .github/workflows/ 2>/dev/null || true)
+    grep -q -- "$1" <<< "$lines"
 }
 
 if [ -d ".github/workflows" ]; then
