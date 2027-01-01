@@ -453,6 +453,57 @@ mechanical:
       Copilot auto-approve race condition (PR stuck BLOCKED with empty
       reviewDecision)
 
+  # GH-38: pr-quality.yml of lufox-digital/.github skips drafts, and
+  # ready_for_review is no default activity type. Without it in the calling
+  # workflow, nothing runs when the draft ends, and the PR stays
+  # REVIEW_REQUIRED with green checks. The workflow of the same name in
+  # skill-repo-skill approves drafts too, so its callers are out of scope, and
+  # so is a job that switches the approval off. Without python3 and PyYAML,
+  # and for a file that is no YAML, the checkpoint gives no finding.
+  - id: GH-38
+    type: command
+    pattern: |
+      command -v python3 >/dev/null 2>&1 || exit 0
+      python3 -I - <<'PY'
+      import glob, sys
+      try:
+          import yaml
+      except ImportError:
+          sys.exit(0)
+      CALL = "lufox-digital/.github/.github/workflows/pr-quality.y"
+      def mapping(value):
+          return value if isinstance(value, dict) else {}
+      for path in sorted(glob.glob(".github/workflows/*.y*ml")):
+          try:
+              with open(path, encoding="utf-8") as handle:
+                  workflow = mapping(yaml.safe_load(handle))
+          except (OSError, ValueError, yaml.YAMLError):
+              continue
+          approving = [
+              job for job in map(mapping, mapping(workflow.get("jobs")).values())
+              if str(job.get("uses", "")).startswith(CALL)
+              and str(mapping(job.get("with")).get("auto-approve-maintainers", True)).lower() != "false"
+          ]
+          # YAML 1.1 reads the key "on" as true.
+          trigger = workflow.get("on", workflow.get(True))
+          if isinstance(trigger, str):
+              trigger = [trigger]
+          if isinstance(trigger, list):
+              trigger = dict.fromkeys(trigger)
+          events = [
+              mapping(event) for name, event in mapping(trigger).items()
+              if name in ("pull_request", "pull_request_target")
+          ]
+          if approving and events and not any("ready_for_review" in (event.get("types") or []) for event in events):
+              print(path + ": ready_for_review is missing in types")
+              sys.exit(1)
+      PY
+    severity: warning
+    desc: >-
+      A workflow that calls pr-quality.yml of lufox-digital/.github should list
+      ready_for_review in the activity types of its trigger, otherwise a PR
+      that began as a draft never gets the automatic approval
+
   # === BRANCH PROTECTION AUDIT ===
   # GH-30 / GH-31 both need GitHub API access (gh CLI + auth). GH-30 is a
   # type: gh_api checkpoint, which the runner skips with a clear evidence
