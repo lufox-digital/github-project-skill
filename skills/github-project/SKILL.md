@@ -146,3 +146,7 @@ State what a change does, not how good it is.
 ---
 
 > Contributing: https://github.com/lufox-digital/github-project-skill
+
+When consolidating PR findings, use findings.py and the
+[finding lifecycle](references/finding-lifecycle.md) before resolving threads.
+Keep reviewer approval and verification separate.

@@ -1,0 +1,89 @@
+#!/usr/bin/env -S uv run --script
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: Lufox Digital GmbH
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""Group reviewer evidence by root cause and recheck it at the current revision."""
+
+import argparse
+import json
+from pathlib import Path
+
+
+def classify(rows, head):
+    groups = {}
+    ids = set()
+    for row in rows:
+        for field in (
+            "id",
+            "source",
+            "root_cause",
+            "evidence",
+            "revision",
+            "verdict",
+            "disposition",
+            "reason",
+        ):
+            if not isinstance(row[field], str) or not row[field].strip():
+                raise ValueError(field)
+        if row["id"] in ids:
+            raise ValueError("duplicate ID")
+        ids.add(row["id"])
+        if row["verdict"] not in (
+            "confirmed",
+            "plausible",
+            "refuted",
+            "duplicate",
+            "already-resolved",
+            "unverifiable",
+        ):
+            raise ValueError("unknown verdict")
+        key = (row["root_cause"], row.get("location", ""))
+        group = groups.setdefault(key, [])
+        current = row.get("resolution_revision") or row["revision"]
+        verified = row.get("verified_revision") == head == current
+        closed = verified and (
+            (row["verdict"] == "refuted" and row["disposition"] == "rejected")
+            or (
+                row["verdict"] in ("already-resolved", "confirmed")
+                and row["disposition"] == "fixed"
+                and row.get("resolution_revision") == head
+            )
+            or (
+                row["disposition"] == "risk-accepted"
+                and bool(row.get("acceptance_reference"))
+            )
+        )
+        group.append(
+            dict(row, stale=current != head, verified=verified, unresolved=not closed)
+        )
+    output = []
+    for key, items in sorted(groups.items()):
+        canonical = next((r for r in items if r["verdict"] != "duplicate"), None)
+        if not canonical:
+            raise ValueError("missing canonical finding")
+        for r in items:
+            if r["verdict"] == "duplicate":
+                r["canonical"] = canonical["id"]
+                r["unresolved"] = canonical["unresolved"] or r["stale"]
+        output.append(
+            {
+                "root_cause": key[0],
+                "canonical": canonical["id"],
+                "findings": items,
+                "open": any(r["unresolved"] for r in items),
+            }
+        )
+    return output
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("head")
+    args = parser.parse_args()
+    groups = classify(json.loads(args.input.read_text()), args.head)
+    print(json.dumps(groups, sort_keys=True))
+    raise SystemExit(int(any(g["open"] for g in groups)))
