@@ -453,6 +453,32 @@ mechanical:
       Copilot auto-approve race condition (PR stuck BLOCKED with empty
       reviewDecision)
 
+  # GH-38: pr-quality.yml of lufox-digital/.github skips drafts, and
+  # ready_for_review is no default activity type. Without it in the calling
+  # workflow, nothing runs when the draft ends, and the PR stays
+  # REVIEW_REQUIRED with green checks. Only the on: block counts, without its
+  # comments. The workflow of the same name in skill-repo-skill approves drafts
+  # too, so its callers are out of scope, and so is a caller that switches the
+  # approval off.
+  - id: GH-38
+    type: command
+    pattern: |
+      for f in .github/workflows/*.yml .github/workflows/*.yaml; do
+        [ -f "$f" ] || continue
+        code=$(sed -E 's/(^|[[:space:]])#.*$//' "$f") || exit 1
+        printf '%s\n' "$code" | grep -E 'uses:.*lufox-digital/\.github/\.github/workflows/pr-quality\.ya?ml' >/dev/null || continue
+        printf '%s\n' "$code" | grep -E 'auto-approve-maintainers:[[:space:]]*false' >/dev/null && continue
+        trigger=$(printf '%s\n' "$code" | awk '/^["\047]?on["\047]?[[:space:]]*:/ { f = 1; print; next } /^[^[:space:]]/ { f = 0 } f')
+        printf '%s\n' "$trigger" | grep -E '(^|[^A-Za-z_])pull_request(_target)?([^A-Za-z_]|$)' >/dev/null || continue
+        printf '%s\n' "$trigger" | grep -E '(^|[^A-Za-z_])ready_for_review([^A-Za-z_]|$)' >/dev/null || exit 1
+      done
+      exit 0
+    severity: warning
+    desc: >-
+      A workflow that calls pr-quality.yml of lufox-digital/.github should list
+      ready_for_review in the activity types of its trigger, otherwise a PR
+      that began as a draft never gets the automatic approval
+
   # === BRANCH PROTECTION AUDIT ===
   # GH-30 / GH-31 both need GitHub API access (gh CLI + auth). GH-30 is a
   # type: gh_api checkpoint, which the runner skips with a clear evidence
