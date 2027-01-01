@@ -10,7 +10,7 @@
 # change to the checkpoint is what these cases test. Each case builds a
 # throwaway directory with the given workflow files, runs the body
 # inside it with bash, and compares the exit code: 0 = pass, 1 = fail.
-# Requires bash, awk, grep and sed.
+# Requires bash, awk, and python3 with PyYAML.
 
 set -uo pipefail
 
@@ -95,12 +95,30 @@ check "the workflow of the same name in skill-repo-skill, which approves drafts"
 jobs:
   q:
     uses: lufox-digital/skill-repo-skill/.github/workflows/pr-quality.yml@main"
-check "a caller that switches the approval off" 0 "$F" "on: pull_request
+for key in auto-approve-maintainers '"auto-approve-maintainers"'; do
+    check "a caller that switches the approval off with $key" 0 "$F" "on: pull_request
 $CALL
     with:
-      auto-approve-maintainers: false"
+      $key: false"
+done
+check "a file that is no YAML" 0 "$F" "on: [pull_request
+$CALL"
+check "a list of types is one string" 0 "$F" "on:
+  pull_request:
+    types: ready_for_review
+$CALL"
 
 # --- failing ---------------------------------------------------------------
+check "two calls, and only one switches the approval off" 1 "$F" "on: pull_request
+$CALL
+  r:
+    uses: lufox-digital/.github/.github/workflows/pr-quality.yml@main
+    with:
+      auto-approve-maintainers: false"
+check "the word as the name of a branch" 1 "$F" "on:
+  pull_request:
+    branches: [ready_for_review]
+$CALL"
 check "types without it" 1 "$F" "$(on pull_request 'opened, synchronize, reopened')"
 check "no types, so the default ones" 1 "$F" "$(printf 'on:\n  pull_request:\n%s' "$CALL")"
 check "only in a comment" 1 "$F" "$(on pull_request 'opened] # [ready_for_review')"
