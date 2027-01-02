@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: Lufox Digital GmbH -->
 # PR finding verification
 
-Pass findings.py a private JSON array and the current full PR head. Preserve
+Run in the private findings directory. Pass findings.py a private JSON array and the current full PR head. Preserve
 each report with a unique id, source, root_cause, location, evidence,
 revision, verdict, disposition and reason. Use PR-qualified identifiers when
 aggregating output for retro. Group the same root cause at the same location.
