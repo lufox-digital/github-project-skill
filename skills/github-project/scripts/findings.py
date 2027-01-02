@@ -40,6 +40,7 @@ def validate(row, ids):
 
 
 def disposition(row, head):
+    acceptance = row.get("acceptance_reference")
     current = row.get("resolution_revision") or row["revision"]
     verified = row.get("verified_revision") == head == current
     closed = verified and (
@@ -51,13 +52,16 @@ def disposition(row, head):
         )
         or (
             row["disposition"] == "risk-accepted"
-            and bool(row.get("acceptance_reference"))
+            and isinstance(acceptance, str)
+            and bool(acceptance.strip())
         )
     )
     return current, verified, closed
 
 
 def classify(rows, head):
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("expected an array of findings")
     groups = {}
     ids = set()
     for row in rows:
@@ -96,6 +100,9 @@ if __name__ == "__main__":
     source = args.input.resolve()
     if not source.is_relative_to(Path.cwd()) or not source.is_file():
         parser.error("run in the private findings directory")
-    groups = classify(json.loads(source.read_text()), args.head)
+    try:
+        groups = classify(json.loads(source.read_text(encoding="utf-8")), args.head)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        parser.error(str(error))
     print(json.dumps(groups, sort_keys=True))
     raise SystemExit(int(any(g["open"] for g in groups)))
